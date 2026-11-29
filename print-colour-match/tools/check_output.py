@@ -8,7 +8,7 @@ For every converted file it checks that
   2. page count, page boxes and every image stream are unchanged;
   3. the rendered pages still look the same, apart from the small shift a colour-code change makes.
 
-    python3 tools/check_output.py
+    python3 tools/check_output.py [manifest.json]
 """
 import hashlib, json, os, sys
 from collections import Counter
@@ -156,10 +156,12 @@ def render(path):
 
 
 def main():
-    manifest = json.load(open(os.path.join(HERE, "out", "manifest.json")))
+    path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "out", "manifest.json")
+    base = os.path.dirname(os.path.dirname(os.path.abspath(path)))      # paths in the manifest are relative to the folder above out/
+    manifest = json.load(open(path))
     failed = 0
     for m in manifest:
-        src, dst = os.path.join(HERE, m["input"]), os.path.join(HERE, m["output"])
+        src, dst = os.path.join(base, m["input"]), os.path.join(base, m["output"])
         a, b = pikepdf.open(src), pikepdf.open(dst)
         problems = []
         want, got = expected(Inventory(a).run(), m["decisions"]), Inventory(b).run()

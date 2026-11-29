@@ -198,6 +198,21 @@ test('brand poster: mixed sources, then nothing left to do', async () => {
   good(await run('poster.pdf', 'fabric'));
 });
 
+test('files from other producers: Chromium print, Cairo, compressed object streams', async () => {
+  const c = await run('chromium.pdf', 'paper');                       // printed from a browser: RGB throughout, gradients
+  assert.equal(c.scan.notes.gradients, 2);
+  assert.deepEqual([c.by('RGB 203 / 44 / 48').brand, c.by('RGB 203 / 44 / 48').colour.paints], ['crimson', { fill: 0, stroke: 1 }]);
+  good(c);
+  assert.ok(text(c.result.bytes).startsWith('%PDF-1.4'));
+  const k = await run('cairo.pdf', 'paper');                          // the poster re-distilled by Cairo: brand red arrives as a near-miss RGB
+  assert.deepEqual([k.by('RGB 238 / 34 / 35').status, k.by('RGB 238 / 34 / 35').brand], ['near', 'red']);
+  good(k);
+  const o = await run('objstm.pdf', 'paper');                         // PDF 1.6 with object streams and a cross-reference stream
+  good(o);
+  assert.ok(text(o.result.bytes).startsWith('%PDF-1.6'));
+  assert.deepEqual(o.result.report.spotsRemoved, ['PANTONE 2728 C']);
+});
+
 test('files that must be refused', async () => {
   await assert.rejects(eng.scan(load('encrypted.pdf')), (e) => e.code === 'encrypted');
   await assert.rejects(eng.scan(load('truncated.pdf')), (e) => e.code === 'not_pdf');
