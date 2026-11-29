@@ -6,7 +6,7 @@ proposes which ones are brand colours, and writes new PDFs with the confirmed on
 
 Files are read and written in the browser tab. Nothing is uploaded.
 
-Published as a claude.ai Artifact; the address is in the repository's Claude Code memory note for this app.
+Published as a private claude.ai Artifact: https://claude.ai/artifact/RrVyRNi9YLJTkjmJ3JHmND (shared from the page's Share menu).
 
 ## What it does
 
