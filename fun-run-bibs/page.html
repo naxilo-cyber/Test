@@ -1,0 +1,294 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Fun Run Bibs</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@800&family=Rubik:wght@400;500;600;700&display=swap">
+<style>
+  /* Layout: a two-column working sheet. Left, the four steps in the order they are done;
+     right, a proof of one bib that stays in view. Below both, every built bib as a contact sheet.
+     Look: the house system. White ground, black type, one red circle for the number that matters,
+     square fields only, Outfit ExtraBold capitals for the one headline, Rubik in sentence case for the rest. */
+  :root {
+    --ground: #ffffff;
+    --ink: #000000;
+    --ink-soft: #595959;
+    --red: #ed1c24;
+    --on-red: #ffffff;
+    --line: #d4d4d4;
+    --field: #f3f3f3;
+    --look: #ffd100;
+    --ok: #3cdbc0;
+    --display: "Outfit", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+    --text: "Rubik", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    color-scheme: light;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 400 1rem/1.35 var(--text); -webkit-text-size-adjust: 100%; }
+  .wrap {
+    max-width: 78rem; margin: 0 auto; padding-block: 1.75rem 4rem;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex; flex-direction: column; gap: 2rem;
+  }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font: 800 clamp(2.4rem, 7vw, 4.6rem)/0.888 var(--display); text-transform: uppercase; text-wrap: balance; }
+  h2 { font: 700 1.5rem/1.08 var(--text); }
+  h3 { font: 600 1rem/1.2 var(--text); }
+  .soft { color: var(--ink-soft); }
+  .small { font-size: 0.875rem; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.25rem 2rem; }
+  .top .lede { max-width: 34rem; margin-top: 0.9rem; font-size: 1.125rem; }
+  .circle {
+    flex: none; width: 9.75rem; aspect-ratio: 1; border-radius: 50%; background: var(--red); color: var(--on-red);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1rem; gap: 0.2rem;
+  }
+  .circle b { font: 700 1.75rem/1.08 var(--text); }
+  .circle span { font-size: 0.95rem; line-height: 1.2; }
+
+  .sheet { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+  .steps { display: flex; flex-direction: column; gap: 2.25rem; min-width: 0; }
+  .step { border-top: 3px solid var(--ink); padding-top: 0.9rem; display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+  .step-head { display: flex; align-items: baseline; gap: 0.75rem; }
+  .step-head .n { font: 800 1.5rem/1 var(--display); }
+  .proof { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1rem); border-top: 3px solid var(--ink); padding-top: 0.9rem; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+  @media (max-width: 60rem) {
+    .sheet { grid-template-columns: minmax(0, 1fr); }
+    .proof { position: static; }
+  }
+
+  /* controls */
+  button, input, select { font: inherit; color: inherit; }
+  .btn {
+    appearance: none; border: 2px solid var(--ink); background: var(--ground); color: var(--ink); border-radius: 0;
+    padding: 0.6rem 1rem; font-weight: 600; cursor: pointer; line-height: 1.2;
+  }
+  .btn:hover { background: var(--field); }
+  .btn.quiet:hover { background: none; text-decoration-thickness: 2px; }
+  .btn.primary { background: var(--red); border-color: var(--red); color: var(--on-red); font-weight: 700; font-size: 1.0625rem; }
+  .btn.primary:hover { background: #cf1219; border-color: #cf1219; }
+  .btn.quiet { background: none; border-color: transparent; padding-inline: 0.25rem; text-decoration: underline; text-underline-offset: 0.2em; font-weight: 500; }
+  .btn:disabled { background: #e6e6e6; border-color: #e6e6e6; color: #6b6b6b; cursor: not-allowed; }
+  .btn.quiet:disabled { background: none; border-color: transparent; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; }
+  .field { display: flex; flex-direction: column; gap: 0.3rem; }
+  .field label, .legend { font-weight: 600; }
+  input[type="text"], input[type="number"] {
+    border: 1px solid #767676; border-radius: 0; background: var(--ground); padding: 0.5rem 0.6rem; min-width: 0;
+  }
+  input.start { width: 9rem; font-size: 1.25rem; font-weight: 600; }
+  .choice { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+  .choice label { display: flex; gap: 0.5rem; align-items: baseline; cursor: pointer; }
+  .choice input { accent-color: var(--ink); }
+
+  .drop {
+    border: 2px dashed #8c8c8c; padding: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; background: var(--ground);
+  }
+  .drop.over { border-style: solid; border-color: var(--red); background: var(--field); }
+  .drop p { flex: 1 1 14rem; min-width: 0; }
+  .file-line { display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; align-items: baseline; overflow-wrap: anywhere; }
+  .file-line strong { font-weight: 600; }
+  .tag { display: inline-block; background: var(--ink); color: var(--ground); padding: 0.1rem 0.45rem; font-size: 0.8125rem; font-weight: 600; }
+
+  /* messages: a square marker carries the state, the words stay black */
+  .band { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.65rem 0.8rem; overflow-wrap: anywhere; }
+  .band::before { content: ""; flex: none; width: 0.7rem; height: 0.7rem; margin-top: 0.3rem; background: var(--ink); }
+  .band.problem { border: 2px solid var(--red); }
+  .band.problem::before { background: var(--red); }
+  .band.look { background: var(--look); }
+  .band.fine, .band.todo { background: var(--field); }
+  .band.fine::before { background: var(--ok); }
+  .band > div { min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+  .list-plain { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.2rem; }
+
+  details > summary { cursor: pointer; font-weight: 500; }
+  details[open] > summary { margin-bottom: 0.4rem; }
+
+  /* the list */
+  .table-wrap { overflow: auto; max-height: 28rem; border: 1px solid var(--line); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9375rem; }
+  th, td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+  thead th { position: sticky; top: 0; background: var(--ground); font-weight: 600; z-index: 1; box-shadow: 0 1px 0 var(--ink); }
+  tbody tr { cursor: pointer; }
+  tbody tr.sel { background: var(--field); }
+  tbody tr.sel td:first-child { font-weight: 700; }
+  td input[type="text"] { width: 100%; min-width: 7rem; padding: 0.3rem 0.45rem; border-color: #a6a6a6; background: var(--ground); }
+  td.name-cell input[type="text"] { min-width: 9.5rem; }
+  td.status { white-space: normal; min-width: 9.5rem; }
+  .dot { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.45rem; background: var(--ok); }
+  .dot.problem { background: var(--red); }
+  .dot.look { background: var(--look); outline: 1px solid var(--ink); outline-offset: -1px; }
+
+  /* proof */
+  .bib-box { position: relative; width: 100%; aspect-ratio: 552.756 / 297.638; background: var(--field); border: 1px solid var(--line); max-width: 100%; }
+  .bib-box canvas, .bib-box svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .bib-box svg text { font-family: var(--display); font-weight: 800; }
+  .bib-box svg .t { font-family: var(--text); font-weight: 500; }
+  .caption { overflow-wrap: anywhere; font-weight: 500; }
+
+  /* results */
+  .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+  .checks li { display: flex; gap: 0.6rem; align-items: flex-start; }
+  .checks li::before { content: ""; flex: none; width: 0.7rem; height: 0.7rem; margin-top: 0.3rem; background: var(--ok); }
+  .checks li.problem::before { background: var(--red); }
+  .checks li.look::before { background: var(--look); outline: 1px solid var(--ink); outline-offset: -1px; }
+  .checks li > span { min-width: 0; overflow-wrap: anywhere; }
+  progress { width: 100%; height: 0.6rem; accent-color: var(--red); }
+  .every { border-top: 3px solid var(--ink); padding-top: 0.9rem; display: flex; flex-direction: column; gap: 0.9rem; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
+  .tile { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; margin: 0; }
+  .tile img { width: 100%; height: auto; display: block; border: 1px solid var(--line); aspect-ratio: 552.756 / 297.638; }
+  .tile.flagged img { outline: 3px solid var(--look); }
+  .tile figcaption { font-size: 0.8125rem; overflow-wrap: anywhere; }
+  .log { border-collapse: collapse; font-size: 0.9375rem; width: auto; }
+  .log td, .log th { border-bottom: 1px solid var(--line); padding: 0.3rem 0.9rem 0.3rem 0; white-space: nowrap; }
+  footer { border-top: 1px solid var(--line); padding-top: 0.9rem; max-width: 46rem; }
+  @media (prefers-reduced-motion: no-preference) { .btn { transition: background-color 120ms ease-out; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Fun Run bibs</h1>
+      <p class="lede">Clean the kit order list, then build the print-ready bib file on the approved design.</p>
+    </div>
+    <div class="circle" aria-live="polite">
+      <b id="calloutMain">6 bibs</b>
+      <span id="calloutSub">Example list</span>
+    </div>
+  </header>
+
+  <div id="pageError" class="band problem" role="alert" hidden><div id="pageErrorText"></div></div>
+
+  <main class="sheet">
+    <div class="steps">
+
+      <section class="step" aria-labelledby="hList">
+        <div class="step-head"><span class="n" aria-hidden="true">1</span><h2 id="hList">Order list</h2></div>
+        <div class="drop" id="dropList">
+          <p>Drop the kit order export here, or a list that is already cleaned. Excel or CSV.</p>
+          <button class="btn" type="button" id="pickList">Choose file</button>
+          <input type="file" id="fileList" accept=".xlsx,.xlsm,.xls,.csv" hidden>
+        </div>
+        <div class="file-line" id="listLine"><span class="tag">Example</span><span>Six invented runners, so you can see how it works. Your file replaces them.</span></div>
+        <div id="listMessages" class="steps" style="gap:0.5rem"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Bib no.</th><th scope="col">Order number</th><th scope="col">Bib name</th><th scope="col">Country</th><th scope="col">On the bib</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="small soft">Edit a name or country in the table to fix it. Select a row to see that bib in the proof.</p>
+        <div class="row">
+          <button class="btn" type="button" id="saveList" disabled>Download cleaned list (.xlsx)</button>
+          <button class="btn quiet" type="button" id="pickEarlier">Compare with earlier batch lists</button>
+          <input type="file" id="fileEarlier" accept=".xlsx,.xlsm,.xls,.csv" multiple hidden>
+        </div>
+        <p class="small soft" id="listSaveNote" aria-live="polite"></p>
+        <p class="small soft" id="earlierLine" hidden></p>
+      </section>
+
+      <section class="step" aria-labelledby="hDesign">
+        <div class="step-head"><span class="n" aria-hidden="true">2</span><h2 id="hDesign">Bib design</h2></div>
+        <div class="drop" id="dropDesign">
+          <p>Drop the bib design PDF here: Fun Run BIB Design 2026 Final, the one with 5245 and the Thai flag heart.</p>
+          <button class="btn" type="button" id="pickDesign">Choose PDF</button>
+          <input type="file" id="fileDesign" accept=".pdf,application/pdf" hidden>
+        </div>
+        <div id="designMessages" class="steps" style="gap:0.5rem"></div>
+      </section>
+
+      <section class="step" aria-labelledby="hNumbers">
+        <div class="step-head"><span class="n" aria-hidden="true">3</span><h2 id="hNumbers">Bib numbers and print</h2></div>
+        <div class="row" style="align-items:flex-end">
+          <div class="field">
+            <label for="startNumber">First bib number</label>
+            <input class="start num" type="number" id="startNumber" inputmode="numeric" min="1" step="1">
+          </div>
+          <p id="rangeLine" class="soft" style="padding-bottom:0.55rem"></p>
+        </div>
+        <div id="numberMessages" class="steps" style="gap:0.5rem"></div>
+        <div class="field">
+          <span class="legend" id="redLegend">Printed on</span>
+          <div class="choice" role="radiogroup" aria-labelledby="redLegend">
+            <label><input type="radio" name="red" id="redFabric" value="fabric" checked> <span>Fabric, solvent print <span class="soft num">C4 M100 Y100 K11</span></span></label>
+            <label><input type="radio" name="red" id="redPaper" value="paper"> <span>Paper <span class="soft num">C0 M100 Y100 K0</span></span></label>
+          </div>
+        </div>
+        <details id="logDetails" open>
+          <summary>Bib numbers already used</summary>
+          <div id="logBox" class="steps" style="gap:0.5rem"></div>
+        </details>
+      </section>
+
+      <section class="step" aria-labelledby="hBuild">
+        <div class="step-head"><span class="n" aria-hidden="true">4</span><h2 id="hBuild">Build and check</h2></div>
+        <div id="blockers" class="steps" style="gap:0.5rem"></div>
+        <div class="row">
+          <button class="btn primary" type="button" id="buildAll" disabled>Build all bibs</button>
+          <button class="btn" type="button" id="buildOne" disabled>Build the proof bib only</button>
+        </div>
+        <div id="progressBox" hidden>
+          <p id="progressText" class="small" aria-live="polite"></p>
+          <progress id="progressBar" max="1" value="0"></progress>
+        </div>
+        <div id="result" class="steps" style="gap:0.9rem" hidden>
+          <h3 id="resultTitle"></h3>
+          <ul class="checks" id="checks"></ul>
+          <div class="row">
+            <button class="btn primary" type="button" id="savePdf">Download the PDF</button>
+          </div>
+          <p class="small soft" id="saveNote" aria-live="polite"></p>
+          <div id="logThis" class="steps" style="gap:0.5rem" hidden>
+            <div class="row" style="align-items:flex-end">
+              <div class="field">
+                <label for="batchLabel">Name for this batch</label>
+                <input type="text" id="batchLabel" maxlength="60" autocomplete="off">
+              </div>
+              <button class="btn" type="button" id="logBatch">Record these numbers as used</button>
+            </div>
+            <p class="small soft" id="logNote" aria-live="polite"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="proof" aria-labelledby="hProof">
+      <h2 id="hProof">Proof</h2>
+      <div class="bib-box">
+        <svg id="sketch" viewBox="0 0 552.756 297.638" role="img" aria-label="Sketch of where the name, heart flag, order number and bib number go">
+          <text id="skName" x="293" y="151.5" text-anchor="middle" font-size="104.4" fill="#000">MAYA</text>
+          <path d="M484.892 132.6C478 127.1 465.983 119.1 465.983 110.4C465.983 104.6 470.2 100.2 475.6 100.2C479.6 100.2 483 102.6 484.892 106C486.784 102.6 490.184 100.2 494.184 100.2C499.584 100.2 503.801 104.6 503.801 110.4C503.801 119.1 491.784 127.1 484.892 132.6Z" fill="#fff" stroke="#000" stroke-width="1.2"/>
+          <text id="skOrder" class="t" x="484.892" y="46.4" text-anchor="middle" font-size="9" fill="#000">ORD0000101</text>
+          <text id="skBib" class="t" x="484.892" y="65.6" text-anchor="middle" font-size="16" fill="#000">Bib no.</text>
+        </svg>
+        <canvas id="proofCanvas" hidden></canvas>
+      </div>
+      <p class="caption num" id="proofCaption"></p>
+      <p class="small soft" id="proofNote">A sketch of the layout. Add the bib design in step 2 to see the real bib.</p>
+      <div class="row">
+        <button class="btn" type="button" id="prevBib">Previous</button>
+        <button class="btn" type="button" id="nextBib">Next</button>
+      </div>
+    </aside>
+  </main>
+
+  <section class="every" id="every" aria-labelledby="hEvery" hidden>
+    <h2 id="hEvery">Every bib</h2>
+    <p>Read each label against its bib: the name, the order number and the bib number must match, and the heart must show that country. Bibs outlined in yellow need a closer look.</p>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <footer class="small soft">
+    <p>Your order list and the design are read in this browser and are not uploaded. Only the bib number ranges you record are kept, so the next batch starts at the right number. The file is built to the approved layout: the name in Outfit ExtraBold in place of 5245, the country flag clipped by the heart, and the order number over the bib number in Rubik Medium, all as outlines.</p>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="vendor/hbjs.js"></script>
+<script src="assets.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
