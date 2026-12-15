@@ -11,6 +11,23 @@ There are two ways to use it:
   (Chrome, Edge, Safari, Firefox). It needs no internet connection and no install, because the fonts, logo and PDF
   engine are all inside it.
 
+## Fillable PDF
+
+[`handover-sheet-fillable.pdf`](handover-sheet-fillable.pdf) is the same sheet as a fillable A4 PDF form, for people
+who prefer a PDF app to the web app.
+
+- Type in the Date, Remarks, each item, and both blocks. Dates have a date picker in Adobe Acrobat and Reader, and the
+  sheet date fills the other dates that are still empty. ID No. is set in capitals.
+- **+ Add item** adds a row to the table and moves the two blocks below it down. The round button beside a row removes
+  that row and moves the rows below it up. The sheet holds up to 10 items on one page.
+- These buttons need a PDF app that runs form scripts and can move fields: Adobe Acrobat or Acrobat Reader, and
+  Chrome's or Edge's built-in PDF viewer. In other apps (Apple Preview, phone PDF viewers, Firefox) the buttons stay
+  hidden and the form keeps the rows it was saved with; everything else can still be filled in. In Acrobat on Windows,
+  a file opened from email or the web may start in Protected View, which turns scripts off until you choose
+  "Enable All Features".
+- The buttons never print, and a copy saved in Acrobat stores no buttons, so it looks clean in any app.
+- Signatures: sign the printout, or use Acrobat's "Fill & Sign".
+
 ## What it does
 
 - **Live preview** of the sheet as it will print, next to the form on a computer, behind a Preview button on a phone.
@@ -71,6 +88,11 @@ Built to the Ooredoo brand guideline, through the OoredooBrand kit:
 | `build.py` | Bundles everything into `handover-sheet.html` |
 | `test/e2e.js` | Browser test of the file: fills, signs, exports, reloads, duplicates, paginates |
 | `test/claude-mode.js` | Browser test of the claude.ai behaviour, with stand-ins for private storage and downloads |
+| `handover-sheet-fillable.pdf` | The fillable PDF form |
+| `fillable/build_form.py` | Builds the fillable PDF: the page, the fields, and the pictures of the rows and blocks |
+| `fillable/form.js` | The form's script: add and remove rows, move the blocks, link the dates |
+| `fillable/ooredoo.py` | The OoredooBrand kit (official logo artwork), copied by machine. Do not edit |
+| `fillable/test_chrome.js` | Fills the PDF in Chromium's PDF viewer: typing, adding, removing, the 10-item limit |
 
 ## Changing it
 
@@ -86,6 +108,16 @@ node test/e2e.js /tmp/handover-test
 
 ```bash
 node test/claude-mode.js /tmp/handover-test
+```
+
+To rebuild and test the fillable PDF:
+
+```bash
+python3 fillable/build_form.py
+```
+
+```bash
+node fillable/test_chrome.js /tmp/handover-test
 ```
 
 The tests need Node with Playwright and Chromium. They write the PDFs and screenshots they make into the folder given.
