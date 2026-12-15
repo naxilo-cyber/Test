@@ -14,7 +14,8 @@ There are two ways to use it:
 ## Fillable PDF
 
 [`handover-sheet-fillable.pdf`](handover-sheet-fillable.pdf) is the same sheet as a fillable A4 PDF form, for people
-who prefer a PDF app to the web app.
+who prefer a PDF app to the web app. The app's More (⋯) menu offers it too; `build.py` puts a copy inside the app, so
+run `fillable/build_form.py` before `build.py` after changing the form.
 
 - Type in the Date, Remarks, each item, and both blocks. Dates have a date picker in Adobe Acrobat and Reader, and the
   sheet date fills the other dates that are still empty. ID No. is set in capitals.
@@ -44,6 +45,7 @@ who prefer a PDF app to the web app.
   asks the person to confirm each download.
   Before exporting, the app lists any empty details; those print as blank lines to fill in by hand.
 - **Blank form:** More (⋯) → "Download a blank form (PDF)" gives an empty sheet for pen and paper.
+- **Fillable PDF form:** More (⋯) → "Download a fillable PDF form" gives the form described above.
 - **Saved sheets:** every sheet is saved automatically (see below). Open, search, duplicate (for next week's
   handover: the receiver's details and both signatures are cleared) or delete them under "Saved".
 - **Backup:** More (⋯) → back up to a `.json` file and restore it on another device or browser.

@@ -104,6 +104,12 @@ async function sign(page, who, wobble) {
   const [blank] = await Promise.all([page.waitForEvent('download'), page.click('#m-blank')]);
   await blank.saveAs(path.join(OUT, 'blank.pdf'));
   check(blank.suggestedFilename() === 'Handover Sheet - blank form.pdf', 'blank form downloads');
+  await page.click('#btn-menu');
+  const [fillable] = await Promise.all([page.waitForEvent('download'), page.click('#m-fillable')]);
+  await fillable.saveAs(path.join(OUT, 'fillable.pdf'));
+  const want = fs.readFileSync(path.join(__dirname, '..', 'handover-sheet-fillable.pdf'));
+  check(fillable.suggestedFilename() === 'Handover Sheet - fillable form.pdf' && fs.readFileSync(path.join(OUT, 'fillable.pdf')).equals(want),
+    'fillable PDF form downloads, byte for byte the built form');
 
   // saved list and delete
   await page.click('#btn-saved');

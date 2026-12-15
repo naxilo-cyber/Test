@@ -18,9 +18,11 @@ def script(code, label):
 def main():
     page = (HERE / "src/index.html").read_text(encoding="utf8")
     fonts = {name: base64.b64encode((HERE / "fonts" / f"{name}.ttf").read_bytes()).decode("ascii") for name in FONTS}
+    fillable = base64.b64encode((HERE / "handover-sheet-fillable.pdf").read_bytes()).decode("ascii")  # run fillable/build_form.py first
     parts = [
         script((HERE / "vendor/jspdf.umd.min.js").read_text(encoding="utf8"), "jsPDF (MIT licence, see vendor/jspdf.LICENSE)"),
         script("window.HS_FONTS = " + json.dumps(fonts) + ";", "Outfit and Rubik, SIL Open Font Licence, Latin subset"),
+        script("window.HS_FILLABLE = " + json.dumps(fillable) + ";", "fillable PDF form, built by fillable/build_form.py"),
         script((HERE / "src/logo.js").read_text(encoding="utf8"), "logo"),
         script((HERE / "src/layout.js").read_text(encoding="utf8"), "layout"),
         script((HERE / "src/app.js").read_text(encoding="utf8"), "app"),

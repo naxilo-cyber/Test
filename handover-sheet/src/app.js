@@ -406,6 +406,13 @@
     blank.items = [];
     if (await saveFile(buildPDF(blank), 'Handover Sheet - blank form.pdf')) toast('Blank form saved.');
   });
+  $('#m-fillable').addEventListener('click', async () => {   // the A4 form from fillable/build_form.py
+    dlgMenu.close();
+    const pdf = new Blob([bytes(window.HS_FILLABLE)], { type: 'application/pdf' });
+    if (await saveFile(pdf, 'Handover Sheet - fillable form.pdf')) {
+      toast('Fillable form saved. To add rows, open it in Adobe Acrobat Reader or Chrome.', 5000);
+    }
+  });
   $('#m-export').addEventListener('click', async () => {
     if (saveTimer) persist();
     dlgMenu.close();
@@ -590,9 +597,9 @@
 
   // ---------- toast
   let toastTimer = 0;
-  function toast(msg) {
+  function toast(msg, ms) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms || 2800);
   }
 
   // ---------- start
