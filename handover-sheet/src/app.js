@@ -6,8 +6,12 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-  // ---------- storage (this browser only; falls back to memory where storage is blocked)
-  const store = (() => {
+  /* ---------- where sheets are kept
+     Opened as a file: this browser's localStorage (memory only where the browser blocks it).
+     Opened from its claude.ai link: the viewer's own private area of the artifact's database
+     (data/users/<id>/profile, and one document per sheet under .../profile/sheets), which nobody else can read. */
+  const IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');
+  const local = (() => {
     let ok = true; const mem = {};
     try { localStorage.setItem('hs.test', '1'); localStorage.removeItem('hs.test'); } catch (e) { ok = false; }
     return {
@@ -21,10 +25,20 @@
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  let prefs = Object.assign({ paper: 'a4', deliveredBy: 'Ooredoo Maldives', me: null }, store.get('hs.prefs', {}));
-  let sheets = store.get('hs.sheets', []).filter((s) => s && s.id);
-  const savePrefs = () => { try { store.set('hs.prefs', prefs); } catch (e) { /* storage full: prefs are small, ignore */ } };
+  const DEFAULT_PREFS = { paper: 'a4', deliveredBy: 'Ooredoo Maldives', me: null };
+  function cleanPrefs(p) {
+    p = p || {};
+    const me = p.me && typeof p.me === 'object' ? { name: String(p.me.name || ''), desig: String(p.me.desig || '') } : null;
+    return { paper: p.paper === 'letter' ? 'letter' : 'a4', deliveredBy: typeof p.deliveredBy === 'string' ? p.deliveredBy : DEFAULT_PREFS.deliveredBy, me: me };
+  }
+  let prefs = cleanPrefs(null);
+  let sheets = [];
+  let mode = IN_CLAUDE ? 'connecting' : 'local';     // 'connecting' -> 'db', or 'local'
+  let touched = false;                               // the viewer has changed something this visit
+  let prefsTouched = false;                          // ... or their settings
+  const remote = { profile: null, col: null, loaded: false, pending: 0, error: '' };
 
   function emptyRecv(t) { return { name: '', id: '', behalf: false, bName: '', bId: '', sig: null, date: t }; }
   function newSheet() {
@@ -36,34 +50,53 @@
       hand: { name: prefs.me ? prefs.me.name : '', desig: prefs.me ? prefs.me.desig : '', sig: null, date: t }
     };
   }
-  function normalise(s) {   // fill gaps in sheets restored from older backups
-    const t = s.date || '';
-    s.items = (s.items && s.items.length ? s.items : [{ item: '', by: '', date: t }]).map((i) => Object.assign({ item: '', by: '', date: '' }, i));
-    s.recv = Object.assign(emptyRecv(''), s.recv);
-    s.hand = Object.assign({ name: '', desig: '', sig: null, date: '' }, s.hand);
-    s.remarks = s.remarks || ''; s.paper = s.paper || 'a4';
-    return s;
+  const SIG_DATA = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
+  const SAFE_ID = /^[A-Za-z0-9_~:@+-][A-Za-z0-9_.~:@+-]{0,99}$/;
+  function cleanSig(g) { return g && typeof g.src === 'string' && SIG_DATA.test(g.src) && +g.w > 0 && +g.h > 0 ? { src: g.src, w: +g.w, h: +g.h } : null; }
+  function normalise(s) {   // a sheet from storage or a backup file: keep only the fields and types the app knows
+    const str = (v) => (typeof v === 'string' ? v : '');
+    const r = s.recv || {}, h = s.hand || {};
+    return {
+      id: SAFE_ID.test(String(s.id)) ? String(s.id) : uid(), created: +s.created || Date.now(), updated: +s.updated || Date.now(),
+      exported: +s.exported || null, paper: s.paper === 'letter' ? 'letter' : 'a4', date: str(s.date), remarks: str(s.remarks),
+      items: (Array.isArray(s.items) && s.items.length ? s.items : [{}]).map((i) => ({ item: str(i && i.item), by: str(i && i.by), date: str(i && i.date) })),
+      recv: { name: str(r.name), id: str(r.id), behalf: !!r.behalf, bName: str(r.bName), bId: str(r.bId), sig: cleanSig(r.sig), date: str(r.date) },
+      hand: { name: str(h.name), desig: str(h.desig), sig: cleanSig(h.sig), date: str(h.date) }
+    };
   }
   const isBlank = (s) => !s.remarks.trim() && !s.items.some((i) => i.item.trim()) && !s.recv.name.trim() && !s.recv.id.trim() &&
     !s.recv.bName.trim() && !s.recv.sig && !s.hand.sig;
   const title = (s) => s.items.map((i) => i.item.trim()).filter(Boolean).join(', ') || 'Untitled sheet';
 
-  let cur = store.get('hs.current', null);
-  cur = cur && cur.id ? normalise(cur) : newSheet();
-  sheets = sheets.map(normalise);
+  function loadLocal() {   // -> the sheet that was open last time, if any
+    prefs = cleanPrefs(local.get('hs.prefs', null));
+    sheets = (local.get('hs.sheets', []) || []).filter((s) => s && s.id).map(normalise);
+    const c = local.get('hs.current', null);
+    return c && c.id ? normalise(c) : null;
+  }
+  let cur = (mode === 'local' && loadLocal()) || newSheet();
 
   // ---------- saving
   let saveTimer = 0;
   function persist() {
     clearTimeout(saveTimer); saveTimer = 0;
-    const i = sheets.findIndex((s) => s.id === cur.id);
-    if (isBlank(cur)) { if (i >= 0) sheets.splice(i, 1); } else if (i < 0) sheets.unshift(cur); else sheets[i] = cur;
-    try { store.set('hs.sheets', sheets); store.set('hs.current', cur); }
-    catch (e) { toast('This browser’s storage is full. Delete some saved sheets.'); }
+    const i = sheets.findIndex((s) => s.id === cur.id), blank = isBlank(cur);
+    if (blank) { if (i >= 0) { sheets.splice(i, 1); dropSheet(cur.id); } } else if (i < 0) sheets.unshift(cur); else sheets[i] = cur;
+    if (mode === 'local') {
+      try { local.set('hs.sheets', sheets); local.set('hs.current', cur); local.set('hs.prefs', prefs); }
+      catch (e) { toast('This browser’s storage is full. Delete some saved sheets.'); }
+    } else if (mode === 'db') {
+      const id = cur.id;
+      if (!blank) dbWrite('s:' + id, () => remote.col.doc(id), cur);
+      if (remote.loaded) dbWrite('profile', () => remote.profile, { prefs: prefs, currentId: id });   // never before it was read
+    }
     $('#saved-count').textContent = sheets.length;
-    fillLists();
+    fillLists(); updateStatus();
   }
+  function dropSheet(id) { if (mode === 'db') dbWrite('s:' + id, () => remote.col.doc(id), null); }
+  function savePrefs() { prefsTouched = true; clearTimeout(saveTimer); saveTimer = setTimeout(persist, 350); }
   function changed() {
+    touched = true;
     cur.updated = Date.now();
     clearTimeout(saveTimer); saveTimer = setTimeout(persist, 350);
     scheduleRender();
@@ -71,6 +104,78 @@
   }
   window.addEventListener('pagehide', () => { if (saveTimer) persist(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) persist(); });
+
+  // One write at a time per document, only when its content changed; the latest content wins.
+  const written = new Map(), queues = new Map();
+  function dbWrite(key, ref, body) {
+    const json = body == null ? null : JSON.stringify(body);
+    if (written.get(key) === json) return;
+    let q = queues.get(key);
+    if (!q) queues.set(key, (q = { busy: false, next: undefined }));
+    q.next = json;
+    if (!q.busy) pump(key, ref, q);
+  }
+  async function pump(key, ref, q) {
+    q.busy = true; remote.pending++; updateStatus();
+    while (q.next !== undefined) {
+      const json = q.next; q.next = undefined;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          if (json === null) await ref().delete(); else await ref().set(JSON.parse(json));
+          written.set(key, json); remote.error = '';
+          break;
+        } catch (e) {
+          const code = e && e.code;
+          if (code === 'unavailable' && attempt === 0) { await sleep(600 + Math.random() * 900); continue; }
+          remote.error = code === 'quota_exceeded' ? 'Not saved: your saved sheets are full. Delete some old ones.'
+            : code === 'invalid_argument' ? 'Not saved: this link does not let you save sheets. Download the PDF to keep it.'
+              : 'Not saved: saving is not working right now. Download the PDF to keep a copy.';
+          break;
+        }
+      }
+    }
+    q.busy = false; remote.pending--; updateStatus();
+  }
+
+  // On claude.ai: open the viewer's private storage and bring in their saved sheets.
+  async function connect() {
+    const use = (name) => Promise.resolve(window.claude.use(name)).catch(() => null);
+    const [db, user] = await Promise.all([use('db'), use('user')]);
+    const id = user ? await Promise.resolve(user.id()).catch(() => null) : null;
+    if (!db || !id) {   // signed out, or no private storage in this view: fall back to the browser's own storage
+      mode = 'local';
+      const mine = prefs, last = loadLocal();
+      if (prefsTouched) prefs = mine;
+      if (!touched) { cur = last || newSheet(); fillForm(); renderPreview(); }
+      persist();
+      return;
+    }
+    remote.profile = db.doc('data/users/' + id + '/profile');
+    remote.col = remote.profile.collection('sheets');
+    mode = 'db';
+    persist();   // keeps anything typed while connecting
+    for (let attempt = 1; attempt <= 3 && !remote.loaded; attempt++) {
+      try {
+        const timeout = new Promise((_, no) => setTimeout(() => no({ code: 'timeout' }), 10000));
+        const [p, list] = await Promise.race([Promise.all([remote.profile.get(), remote.col.get()]), timeout]);
+        const meta = p.exists ? clone(p.data()) : {};
+        const storedPrefs = cleanPrefs(meta.prefs);
+        written.set('profile', JSON.stringify({ prefs: storedPrefs, currentId: meta.currentId }));
+        if (!prefsTouched) prefs = storedPrefs;   // a setting changed while connecting wins
+        const stored = list.docs.map((d) => normalise(clone(d.data())));
+        stored.forEach((s) => written.set('s:' + s.id, JSON.stringify(s)));
+        sheets = stored.concat(sheets.filter((s) => !stored.some((x) => x.id === s.id)));
+        remote.loaded = true; remote.error = '';
+        if (!touched) { cur = sheets.find((s) => s.id === meta.currentId) || newSheet(); fillForm(); renderPreview(); }
+        else { const i = sheets.findIndex((s) => s.id === cur.id); if (i >= 0) sheets[i] = cur; }
+      } catch (e) {
+        remote.error = 'Your saved sheets cannot be reached yet. New changes are still being saved.';
+        updateStatus();
+        if (attempt < 3) await sleep(5000 * attempt);
+      }
+    }
+    persist();
+  }
 
   // ---------- fonts and measuring (the PDF library measures, so preview and PDF break lines alike)
   const FONT_FILES = [  // [file key, CSS family, CSS weight, PDF family, PDF style]
@@ -146,15 +251,18 @@
       const s = cur[who].sig;
       $(`[data-sig="${who}"]`).innerHTML =
         `<button type="button" class="sig" data-sign="${who}" aria-label="${s ? 'Change the signature' : 'Add a signature'}">` +
-        (s ? `<img alt="Signature" src="${s.src}">` : '<span class="sig-empty">Tap here to sign</span>') + '</button>' +
+        (s ? `<img alt="Signature" src="${esc(s.src)}">` : '<span class="sig-empty">Tap here to sign</span>') + '</button>' +
         `<div class="sig-row"><span>${s ? 'Tap the signature to sign again.' : 'Or leave it blank and sign the printed sheet.'}</span>` +
         (s ? `<button type="button" class="btn ghost small" data-unsign="${who}">Remove</button>` : '') + '</div>';
     });
   }
   function updateBehalf() { $('#behalf-fields').hidden = !cur.recv.behalf; }
   function updateStatus() {
-    let t = store.persistent ? 'Saved on this device' : 'This browser is not keeping data: download the PDF before you close it';
-    if (cur.exported) {
+    let t;
+    if (mode === 'connecting') t = 'Opening your saved sheets…';
+    else if (mode === 'db') t = remote.error || (remote.pending ? 'Saving…' : !remote.loaded ? 'Opening your saved sheets…' : 'Saved to your Claude account, visible only to you');
+    else t = local.persistent ? 'Saved on this device' : 'This browser is not keeping data: download the PDF before you close it';
+    if (cur.exported && !remote.error) {
       const d = new Date(cur.exported);
       t += ' · PDF made ' + d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ', ' +
         d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
@@ -229,6 +337,7 @@
 
   // ---------- switching sheets
   function show(sheet, message) {
+    touched = true;
     if (saveTimer) persist();
     cur = sheet; persist(); fillForm(); renderPreview();
     window.scrollTo(0, 0);
@@ -270,8 +379,9 @@
     else if (b.dataset.dup) { dlgSaved.close(); show(duplicate(find(b.dataset.dup)), 'Copied. The receiver’s details and both signatures are cleared.'); }
     else if (b.dataset.del) {
       const s = find(b.dataset.del);
-      if (!(await ask('Delete this sheet?', `<p><b>${esc(title(s))}</b> will be removed from this device.</p>`, 'Delete', 'Cancel'))) return;
+      if (!(await ask('Delete this sheet?', `<p><b>${esc(title(s))}</b> will be deleted from your saved sheets.</p>`, 'Delete', 'Cancel'))) return;
       sheets = sheets.filter((x) => x.id !== s.id);
+      dropSheet(s.id); touched = true;
       if (s.id === cur.id) { cur = sheets.slice().sort((a, b2) => b2.updated - a.updated)[0] || newSheet(); fillForm(); renderPreview(); }
       persist(); renderSaved();
       if (!dlgSaved.open) dlgSaved.showModal();
@@ -281,21 +391,26 @@
 
   // ---------- menu
   const dlgMenu = $('#dlg-menu');
-  $('#btn-menu').addEventListener('click', () => { $('#m-by').value = prefs.deliveredBy; dlgMenu.showModal(); });
+  $('#btn-menu').addEventListener('click', () => {
+    $('#m-by').value = prefs.deliveredBy;
+    $('#m-note').textContent = mode === 'db'
+      ? 'Your sheets are saved to your Claude account, visible only to you, and open wherever you open this page signed in.'
+      : 'Sheets are saved in this browser only. Back them up to move them to another device.';
+    dlgMenu.showModal();
+  });
   $('#m-by').addEventListener('input', (e) => { prefs.deliveredBy = e.target.value; savePrefs(); });
   $('#m-dup').addEventListener('click', () => { dlgMenu.close(); show(duplicate(cur), 'Copied. The receiver’s details and both signatures are cleared.'); });
-  $('#m-blank').addEventListener('click', () => {
+  $('#m-blank').addEventListener('click', async () => {
     dlgMenu.close();
-    const blank = normalise({ paper: cur.paper, date: '', remarks: '', items: [], recv: {}, hand: {} });
+    const blank = normalise({ paper: cur.paper });
     blank.items = [];
-    saveBlob(buildPDF(blank), 'Handover Sheet - blank form.pdf');
-    toast('Blank form downloaded.');
+    if (await saveFile(buildPDF(blank), 'Handover Sheet - blank form.pdf')) toast('Blank form saved.');
   });
-  $('#m-export').addEventListener('click', () => {
+  $('#m-export').addEventListener('click', async () => {
     if (saveTimer) persist();
+    dlgMenu.close();
     const blob = new Blob([JSON.stringify({ app: 'handover-sheet', version: 1, saved: new Date().toISOString(), sheets: sheets }, null, 1)], { type: 'application/json' });
-    saveBlob(blob, 'Handover sheets backup ' + today() + '.json');
-    toast(sheets.length + (sheets.length === 1 ? ' sheet' : ' sheets') + ' backed up.');
+    if (await saveFile(blob, 'Handover sheets backup ' + today() + '.json')) toast(sheets.length + (sheets.length === 1 ? ' sheet' : ' sheets') + ' backed up.');
   });
   $('#m-import').addEventListener('click', () => $('#m-import-file').click());
   $('#m-import-file').addEventListener('change', async (e) => {
@@ -307,9 +422,13 @@
       let n = 0;
       incoming.forEach((s) => {
         const i = sheets.findIndex((x) => x.id === s.id);
-        if (i < 0) { sheets.push(s); n++; } else if ((s.updated || 0) > (sheets[i].updated || 0)) { sheets[i] = s; n++; }
+        if (i >= 0 && s.updated <= sheets[i].updated) return;
+        if (i < 0) sheets.push(s); else sheets[i] = s;
+        if (s.id === cur.id) { cur = s; fillForm(); renderPreview(); }
+        if (mode === 'db' && !isBlank(s)) dbWrite('s:' + s.id, () => remote.col.doc(s.id), s);
+        n++;
       });
-      persist(); dlgMenu.close();
+      touched = true; persist(); dlgMenu.close();
       toast(n ? n + (n === 1 ? ' sheet' : ' sheets') + ' restored.' : 'Nothing new in that backup.');
     } catch (err) { toast('That file is not a Handover Sheet backup.'); }
   });
@@ -407,6 +526,21 @@
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
+  // Save a file: straight to the browser when opened as a file; on claude.ai through its download prompt.
+  async function saveFile(blob, name) {
+    if (!IN_CLAUDE) { saveBlob(blob, name); return true; }
+    const dl = await Promise.resolve(window.claude.use('downloads')).catch(() => null);
+    if (!dl) { toast('Files cannot be saved in this view. Open the page signed in to claude.ai.'); return false; }
+    try { await dl.save({ filename: name, data: blob }); return true; }
+    catch (e) {
+      const c = e && e.code;
+      toast(c === 'declined' ? 'Not saved.'
+        : c === 'rate_limited' ? 'A save is already waiting for you to confirm it.'
+          : c === 'host_unavailable' ? 'This app cannot save files. Open the page in a browser to save the PDF.'
+            : 'The file could not be saved here.');
+      return false;
+    }
+  }
   function missing(s) {
     const m = [];
     if (!s.date) m.push('Sheet date');
@@ -427,8 +561,9 @@
   function markExported() { cur.exported = Date.now(); persist(); updateStatus(); }
   $('#btn-pdf').addEventListener('click', async () => {
     if (!(await ready())) return;
-    saveBlob(buildPDF(cur), fileName(cur)); markExported(); toast('PDF downloaded.');
+    if (await saveFile(buildPDF(cur), fileName(cur))) { markExported(); toast('PDF saved.'); }
   });
+  if (IN_CLAUDE) $('#btn-print').hidden = true;   // claude.ai's frame refuses printing and Web Share
   $('#btn-print').addEventListener('click', async () => {
     if (!(await ready())) return;
     const url = URL.createObjectURL(buildPDF(cur));
@@ -445,7 +580,7 @@
     f.src = url; document.body.appendChild(f);
   });
   const probe = typeof File === 'function' ? new File(['%PDF'], 'x.pdf', { type: 'application/pdf' }) : null;
-  if (probe && navigator.canShare && navigator.canShare({ files: [probe] })) $('#btn-share').hidden = false;
+  if (!IN_CLAUDE && probe && navigator.canShare && navigator.canShare({ files: [probe] })) $('#btn-share').hidden = false;
   $('#btn-share').addEventListener('click', async () => {
     if (!(await ready())) return;
     const file = new File([buildPDF(cur)], fileName(cur), { type: 'application/pdf' });
@@ -468,5 +603,6 @@
     mdoc = makeDoc('a4');
     persist(); fillForm(); renderPreview();
     document.body.dataset.ready = '1';
+    if (IN_CLAUDE) connect().catch(() => { mode = 'local'; persist(); });
   });
 })();

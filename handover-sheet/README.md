@@ -3,9 +3,13 @@
 A fillable version of the Ooredoo Maldives handover sheet, built as a small web app. Fill it in on a phone or a
 computer, sign on screen (or leave the signature lines blank for pen), and get a print-ready PDF.
 
-**The app is one file: [`handover-sheet.html`](handover-sheet.html).** Download it and open it in any modern browser
-(Chrome, Edge, Safari, Firefox). It needs no internet connection and no install, because the fonts, logo and PDF engine
-are all inside it.
+There are two ways to use it:
+
+- **From its claude.ai link** (a private artifact: [Handover Sheet](https://claude.ai/artifact/PuLyyXQ7qNf1bxabxVpu2Z)).
+  Open it from any device while signed in to claude.ai. The owner shares it from the page's Share menu.
+- **As one file: [`handover-sheet.html`](handover-sheet.html).** Download it and open it in any modern browser
+  (Chrome, Edge, Safari, Firefox). It needs no internet connection and no install, because the fonts, logo and PDF
+  engine are all inside it.
 
 ## What it does
 
@@ -19,19 +23,29 @@ are all inside it.
 - **Signatures** drawn with a finger, stylus or mouse, or left blank to sign the printout.
 - **Dates move together:** change the sheet date and the item and signature dates that matched it follow.
 - **Download PDF, Print, Share** (Share appears on phones that can share files, e.g. to WhatsApp or email).
+  From the claude.ai link only Download PDF is offered, because claude.ai does not let pages print or share; claude.ai
+  asks the person to confirm each download.
   Before exporting, the app lists any empty details; those print as blank lines to fill in by hand.
 - **Blank form:** More (⋯) → "Download a blank form (PDF)" gives an empty sheet for pen and paper.
-- **Saved sheets:** every sheet is saved automatically in the browser. Open, search, duplicate (for next week's
+- **Saved sheets:** every sheet is saved automatically (see below). Open, search, duplicate (for next week's
   handover: the receiver's details and both signatures are cleared) or delete them under "Saved".
 - **Backup:** More (⋯) → back up to a `.json` file and restore it on another device or browser.
 - A4 by default, US Letter available (the original sheet was Letter-sized).
 
 ## Where the data lives
 
-Sheets, including signatures and ID numbers, are stored only in the browser that filled them in (`localStorage`).
-Nothing is sent anywhere. Clearing the browser's site data deletes them, so back up anything worth keeping. Some
-locked-down browsers block storage: the app then says so under the title, and the PDF should be downloaded before
-the tab is closed.
+**From the claude.ai link:** each person's sheets, including signatures and ID numbers, are saved in their own
+private area of the artifact's storage, under their claude.ai account. Nobody else who opens the link can see them,
+the artifact's owner included. A person's sheets follow them to any device where they open the link. To save, a
+person needs **Contributor** access or above when the link is shared with them; with Viewer or Commenter access the
+app still works but says "Not saved", so they should download the PDF. If private storage cannot be reached (for
+example, signed out), the app falls back to the browser's own storage and says "Saved on this device".
+
+**As a file:** sheets are stored only in the browser that filled them in (`localStorage`). Nothing is sent anywhere.
+Clearing the browser's site data deletes them, so back up anything worth keeping. Some locked-down browsers block
+storage: the app then says so under the title, and the PDF should be downloaded before the tab is closed.
+
+The status line under the title always says where the open sheet is saved.
 
 ## Brand
 
@@ -55,7 +69,8 @@ Built to the Ooredoo brand guideline, through the OoredooBrand kit:
 | `fonts/` | Rubik Regular and Bold, Outfit ExtraBold: Latin subsets, SIL Open Font Licence |
 | `vendor/` | jsPDF 4.2.1 (MIT) |
 | `build.py` | Bundles everything into `handover-sheet.html` |
-| `test/e2e.js` | Browser test: fills, signs, exports, reloads, duplicates, paginates |
+| `test/e2e.js` | Browser test of the file: fills, signs, exports, reloads, duplicates, paginates |
+| `test/claude-mode.js` | Browser test of the claude.ai behaviour, with stand-ins for private storage and downloads |
 
 ## Changing it
 
@@ -69,4 +84,10 @@ python3 build.py
 node test/e2e.js /tmp/handover-test
 ```
 
-The test needs Node with Playwright and Chromium. It writes the PDFs and screenshots it makes into the folder given.
+```bash
+node test/claude-mode.js /tmp/handover-test
+```
+
+The tests need Node with Playwright and Chromium. They write the PDFs and screenshots they make into the folder given.
+After a rebuild, publish `handover-sheet.html` again as the artifact's `index.html`; its declared capabilities are
+`db`, `user`, `downloads` and `ui` (claims: all).

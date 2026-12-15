@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF">
 <title>Handover Sheet</title>
+<meta name="claude:search" content="A fillable handover sheet: enter the date, remarks and the items handed over, who received them and who handed them over, sign on screen, and save a print-ready PDF. A red and white form with a live A4 preview of the sheet beside it. Saved sheets can be reopened, searched and duplicated for the next handover. Also called a handover form, delivery note or item receipt form.">
+<link rel="icon" href="data:,">
 <style>
-:root { --red: #ED1C24; --black: #000; --white: #fff; --r: 10px; --form-w: 600px; --bar-h: 64px; }
+:root { --red: #ED1C24; --black: #000; --white: #fff; --r: 10px; --form-w: 600px; --bar-h: calc(64px + env(safe-area-inset-top, 0px));
+  --claude-color: #000; --claude-background: #fff; --claude-radius: 10px; --claude-height: 36px; --claude-font-family: 'HS Rubik', system-ui, sans-serif; }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body { font-family: 'HS Rubik', system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--black); background: var(--white);
@@ -17,7 +20,10 @@ button { cursor: pointer; }
 
 /* top bar */
 .top { position: sticky; top: 0; z-index: 30; height: var(--bar-h); display: flex; align-items: center; justify-content: space-between;
-  padding: 0 16px 0 22px; background: var(--white); border-bottom: 1px solid var(--black); }
+  padding: env(safe-area-inset-top, 0px) max(12px, env(safe-area-inset-right, 0px)) 0 max(22px, env(safe-area-inset-left, 0px));
+  background: var(--white); border-bottom: 1px solid var(--black); }
+.top-actions { align-items: center; }
+@media (max-width: 420px) { .top-actions .lbl { display: none; } .top-actions .btn.small { padding: 0 9px; } }
 .top .logo { display: block; width: 96px; }
 .top .logo svg { display: block; width: 100%; height: auto; }
 .top-actions { display: flex; gap: 6px; }
@@ -171,8 +177,9 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
 <header class="top">
   <span class="logo" role="img" aria-label="Ooredoo" id="top-logo"></span>
   <div class="top-actions">
-    <button class="btn ghost small" id="btn-saved" type="button">Saved <span class="count" id="saved-count">0</span></button>
-    <button class="btn ghost small" id="btn-new" type="button">New</button>
+    <button class="btn ghost small" id="btn-saved" type="button" aria-label="Saved sheets"><span class="lbl">Saved</span> <span class="count" id="saved-count">0</span></button>
+    <button class="btn ghost small" id="btn-new" type="button" aria-label="New sheet">+<span class="lbl">&nbsp;New</span></button>
+    <claude-share></claude-share>
     <button class="icon-btn" id="btn-menu" type="button" aria-label="More options">&#8943;</button>
   </div>
 </header>
@@ -271,7 +278,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
     <button class="btn" type="button" id="m-export">Back up saved sheets (.json)</button>
     <button class="btn" type="button" id="m-import">Restore from a backup</button>
     <input type="file" id="m-import-file" accept="application/json,.json" hidden>
-    <p style="margin:4px 0 0;font-size:13px;line-height:1.45">Sheets are saved in this browser only. Back them up to move them to another device.</p>
+    <p id="m-note" style="margin:4px 0 0;font-size:13px;line-height:1.45"></p>
   </div>
 </dialog>
 

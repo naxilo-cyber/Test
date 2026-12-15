@@ -238,7 +238,7 @@
         out.push('<line x1="' + n(o.x1) + '" y1="' + n(o.y1) + '" x2="' + n(o.x2) + '" y2="' + n(o.y2) +
           '" stroke="' + SCREEN[o.color] + '" stroke-width="' + n(o.lw * PT) + '"/>');
       } else if (o.t === 'image') {
-        out.push('<image x="' + n(o.x) + '" y="' + n(o.y) + '" width="' + n(o.w) + '" height="' + n(o.h) + '" href="' + o.src + '"/>');
+        out.push('<image x="' + n(o.x) + '" y="' + n(o.y) + '" width="' + n(o.w) + '" height="' + n(o.h) + '" href="' + esc(o.src) + '"/>');
       } else if (o.t === 'logo') {
         out.push(logoSVG(o.x, o.y, o.w, SCREEN.red));
       }
