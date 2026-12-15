@@ -84,6 +84,11 @@ main[data-view="preview"] .preview { display: block; }
 .item-fields { display: grid; gap: 12px; }
 @media (min-width: 480px) { .item-fields { grid-template-columns: 1fr 1fr; } .item-fields > :first-child { grid-column: 1 / -1; } }
 .add { width: 100%; border-style: dashed; }
+.paste { display: grid; gap: 10px; margin: 18px 0 0; padding: 16px 0 0; border-top: 1px solid var(--black); }
+.paste textarea { display: block; width: 100%; min-height: 104px; padding: 12px 14px; border: 1px solid var(--black); border-radius: var(--r);
+  background: var(--white); font: inherit; font-size: 16px; line-height: 1.45; resize: vertical; }
+.paste textarea:focus { outline: 2px solid var(--red); outline-offset: 0; border-color: var(--red); }
+@media (min-width: 480px) { .paste .btn { justify-self: start; } }
 
 /* switches */
 .switch { display: flex; align-items: center; gap: 12px; font-size: 15px; cursor: pointer; user-select: none; }
@@ -201,6 +206,11 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
       <h2 class="card-bar">Items <small id="items-count"></small></h2>
       <div id="items"></div>
       <button type="button" class="btn add" id="btn-add-item">+ Add another item</button>
+      <div class="paste">
+        <label class="field"><span>Add a list of items <i>(one item per line)</i></span>
+          <textarea id="paste-list" rows="4" spellcheck="false" placeholder="Type or paste a list here.&#10;Each line becomes its own row."></textarea></label>
+        <button type="button" class="btn" id="btn-paste">Add these items</button>
+      </div>
     </section>
 
     <section class="card" id="card-recv">

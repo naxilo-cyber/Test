@@ -96,6 +96,27 @@ async function sign(page, who, wobble) {
   for (let i = 24; i >= 1; i--) await page.click(`[data-remove="${i}"]`);
   check(await page.locator('#pages .page').count() === 1, 'removing items brings it back to one page');
 
+  // a list typed or pasted into the list box: one row per line, bullets and numbering dropped, blank lines skipped.
+  // The sheet now has its first item and one empty row, which the list fills first.
+  check(await page.locator('#items .item').count() === 2 && await page.inputValue('[data-k="items.1.item"]') === '', 'one empty row left');
+  await page.click('#btn-paste');
+  check((await page.textContent('#toast')).startsWith('Type or paste a list first'), 'an empty list box asks for a list');
+  await page.fill('#paste-list', '- Cap\n\n2. Water bottle\n\t Tote bag  \n');
+  await page.click('#btn-paste');
+  const got = [];
+  for (let i = 0; i < 4; i++) got.push(await page.inputValue(`[data-k="items.${i}.item"]`).catch(() => null));
+  check(JSON.stringify(got) === '["ATV-058E (White)","Cap","Water bottle","Tote bag"]' && await page.locator('#items .item').count() === 4,
+    'list box fills the empty row, then adds one row per line');
+  check(await page.inputValue('#paste-list') === '' && (await page.textContent('#toast')) === '3 items added.', 'list box clears and says how many');
+  check(await page.inputValue('[data-k="items.3.by"]') === 'Ooredoo Maldives' && await page.inputValue('[data-k="items.3.date"]') === await page.inputValue('[data-k="date"]'),
+    'listed rows get the default delivered by and the sheet date');
+  await page.fill('#paste-list', 'Lanyard');
+  await page.press('#paste-list', 'Control+Enter');
+  check(await page.inputValue('[data-k="items.4.item"]') === 'Lanyard', 'Ctrl+Enter adds the list');
+  await page.waitForTimeout(300);
+  check((await page.locator('#pages').textContent()).includes('Water bottle'), 'listed rows show in the preview');
+  for (let i = 4; i >= 1; i--) await page.click(`[data-remove="${i}"]`);
+
   // missing details prompt, then the blank form
   await page.click('#btn-pdf');
   check(await page.locator('#dlg-confirm[open]').count() === 1, 'missing details are flagged before the PDF');
@@ -124,7 +145,13 @@ async function sign(page, who, wobble) {
   await p2.goto(APP);
   await p2.waitForSelector('body[data-ready="1"]');
   await p2.fill('[data-k="remarks"]', 'ATV Winner Week 4');
-  await p2.fill('[data-k="items.0.item"]', 'ATV-061B (Red)');
+  await p2.fill('#paste-list', 'ATV-061B (Red)\nHelmet, size M');
+  await p2.locator('#paste-list').scrollIntoViewIfNeeded();
+  await p2.screenshot({ path: path.join(OUT, 'phone-list.png') });
+  await p2.click('#btn-paste');
+  check(await p2.inputValue('[data-k="items.0.item"]') === 'ATV-061B (Red)' && await p2.inputValue('[data-k="items.1.item"]') === 'Helmet, size M' &&
+    await p2.locator('#items .item').count() === 2, 'list box fills the empty first row, then adds rows');
+  await p2.evaluate(() => window.scrollTo(0, 0));
   await p2.screenshot({ path: path.join(OUT, 'phone-form.png') });
   await p2.click('[data-sign="recv"]');
   await p2.waitForTimeout(200);

@@ -322,6 +322,30 @@
     const inputs = $$('#items input[type="text"]');
     inputs[inputs.length - 2].focus();
   });
+  // a pasted or typed list: one item per line, each line becomes its own row
+  const LIST_MAX = 100;
+  function listLines(text) {
+    return text.split(/\r?\n/)
+      .map((l) => l.replace(/\s+/g, ' ').trim()
+        .replace(/^(?:[-*\u2022\u2023\u25AA\u25CF\u2013\u2014]|\d{1,3}[.)])\s+/, '').trim())   // drop list bullets and "1." numbering
+      .filter(Boolean);
+  }
+  function addList() {
+    const box = $('#paste-list'), lines = listLines(box.value);
+    if (!lines.length) { toast('Type or paste a list first: one item per line.'); box.focus(); return; }
+    const use = lines.slice(0, LIST_MAX);
+    let n = 0;
+    cur.items.forEach((it) => { if (n < use.length && !it.item.trim()) it.item = use[n++]; });   // fill the empty rows first
+    while (n < use.length) cur.items.push({ item: use[n++], by: prefs.deliveredBy, date: cur.date });
+    box.value = '';
+    renderItems(); changed();
+    toast(lines.length > LIST_MAX ? `Added the first ${LIST_MAX} lines. Add the rest in a second go.`
+      : use.length === 1 ? '1 item added.' : use.length + ' items added.');
+  }
+  $('#btn-paste').addEventListener('click', addList);
+  $('#paste-list').addEventListener('keydown', (e) => {   // Ctrl+Enter or Cmd+Enter adds the list
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addList(); }
+  });
   $('#remember-me').addEventListener('change', (e) => {
     prefs.me = e.target.checked ? { name: cur.hand.name, desig: cur.hand.desig } : null; savePrefs();
     toast(e.target.checked ? 'New sheets will start with your name and designation.' : 'New sheets will start blank.');
@@ -340,6 +364,7 @@
     touched = true;
     if (saveTimer) persist();
     cur = sheet; persist(); fillForm(); renderPreview();
+    $('#paste-list').value = '';
     window.scrollTo(0, 0);
     if (message) toast(message);
   }

@@ -35,6 +35,9 @@ run `fillable/build_form.py` before `build.py` after changing the form.
 - **Sheet details:** date (written out as "24th November 2026") and remarks.
 - **Items table:** any number of items, each with "Delivered by" (defaults to Ooredoo Maldives) and a received date.
   Long lists continue on a second page with the table header repeated and the pages numbered.
+- **Add a list of items:** type or paste a list into the box under the items, one item per line, and press
+  **Add these items** (or Ctrl+Enter). Each line becomes its own row, filling any empty rows first. Blank lines are
+  skipped, and bullets or numbering at the start of a line ("•", "-", "1.", "2)") are left out. Up to 100 lines at a time.
 - **Items received by:** name, ID No. (kept in capitals), and an "on behalf of" option that prints
   "Name: …, on behalf of …" and "ID No.: … on behalf of …", as on the original sheet.
 - **Items handed over by:** name and designation, with an option to start every new sheet with your own details.

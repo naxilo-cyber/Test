@@ -84,6 +84,11 @@ main[data-view="preview"] .preview { display: block; }
 .item-fields { display: grid; gap: 12px; }
 @media (min-width: 480px) { .item-fields { grid-template-columns: 1fr 1fr; } .item-fields > :first-child { grid-column: 1 / -1; } }
 .add { width: 100%; border-style: dashed; }
+.paste { display: grid; gap: 10px; margin: 18px 0 0; padding: 16px 0 0; border-top: 1px solid var(--black); }
+.paste textarea { display: block; width: 100%; min-height: 104px; padding: 12px 14px; border: 1px solid var(--black); border-radius: var(--r);
+  background: var(--white); font: inherit; font-size: 16px; line-height: 1.45; resize: vertical; }
+.paste textarea:focus { outline: 2px solid var(--red); outline-offset: 0; border-color: var(--red); }
+@media (min-width: 480px) { .paste .btn { justify-self: start; } }
 
 /* switches */
 .switch { display: flex; align-items: center; gap: 12px; font-size: 15px; cursor: pointer; user-select: none; }
@@ -201,6 +206,11 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
       <h2 class="card-bar">Items <small id="items-count"></small></h2>
       <div id="items"></div>
       <button type="button" class="btn add" id="btn-add-item">+ Add another item</button>
+      <div class="paste">
+        <label class="field"><span>Add a list of items <i>(one item per line)</i></span>
+          <textarea id="paste-list" rows="4" spellcheck="false" placeholder="Type or paste a list here.&#10;Each line becomes its own row."></textarea></label>
+        <button type="button" class="btn" id="btn-paste">Add these items</button>
+      </div>
     </section>
 
     <section class="card" id="card-recv">
@@ -1336,6 +1346,30 @@ window.HS_LOGO = {
     const inputs = $$('#items input[type="text"]');
     inputs[inputs.length - 2].focus();
   });
+  // a pasted or typed list: one item per line, each line becomes its own row
+  const LIST_MAX = 100;
+  function listLines(text) {
+    return text.split(/\r?\n/)
+      .map((l) => l.replace(/\s+/g, ' ').trim()
+        .replace(/^(?:[-*\u2022\u2023\u25AA\u25CF\u2013\u2014]|\d{1,3}[.)])\s+/, '').trim())   // drop list bullets and "1." numbering
+      .filter(Boolean);
+  }
+  function addList() {
+    const box = $('#paste-list'), lines = listLines(box.value);
+    if (!lines.length) { toast('Type or paste a list first: one item per line.'); box.focus(); return; }
+    const use = lines.slice(0, LIST_MAX);
+    let n = 0;
+    cur.items.forEach((it) => { if (n < use.length && !it.item.trim()) it.item = use[n++]; });   // fill the empty rows first
+    while (n < use.length) cur.items.push({ item: use[n++], by: prefs.deliveredBy, date: cur.date });
+    box.value = '';
+    renderItems(); changed();
+    toast(lines.length > LIST_MAX ? `Added the first ${LIST_MAX} lines. Add the rest in a second go.`
+      : use.length === 1 ? '1 item added.' : use.length + ' items added.');
+  }
+  $('#btn-paste').addEventListener('click', addList);
+  $('#paste-list').addEventListener('keydown', (e) => {   // Ctrl+Enter or Cmd+Enter adds the list
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addList(); }
+  });
   $('#remember-me').addEventListener('change', (e) => {
     prefs.me = e.target.checked ? { name: cur.hand.name, desig: cur.hand.desig } : null; savePrefs();
     toast(e.target.checked ? 'New sheets will start with your name and designation.' : 'New sheets will start blank.');
@@ -1354,6 +1388,7 @@ window.HS_LOGO = {
     touched = true;
     if (saveTimer) persist();
     cur = sheet; persist(); fillForm(); renderPreview();
+    $('#paste-list').value = '';
     window.scrollTo(0, 0);
     if (message) toast(message);
   }
