@@ -1,0 +1,22 @@
+{
+  "name": "chatgpt-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server that lets Claude ask OpenAI models for answers",
+  "type": "module",
+  "bin": {
+    "chatgpt-mcp": "server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "openai": "^7.82.1",
+    "zod": "^4.6.7"
+  }
+}
