@@ -142,8 +142,12 @@
 
   const fresh = () => saved && Date.now() - saved.at < FRESH;
   phone.on.resume = () => {
+    // Away for more than a week: what was saved is gone, so no screen may go on showing it.
+    if (saved && !(saved = strava.saved())) {
+      dash.set(every('loading'));
+      if (view === 'settings') show('home');
+    }
     if (view !== 'home') return;
-    if (saved && !(saved = strava.saved())) dash.set(every('loading'));
     if (newDay()) dash.again();
     head();
     if (!fresh()) sync();
@@ -331,7 +335,7 @@
     $('times-note').hidden = true;
     openTab('status');
     openSetup('Disconnected. Nothing of yours is left on this phone.'
-      + (ended ? '' : ' Strava did not answer, so also remove Solo Levelling under My Apps in Strava’s own settings.'));
+      + (ended ? '' : ' Strava did not confirm it, so also remove Solo Levelling under My Apps in Strava’s own settings.'));
   });
   $('home-form').addEventListener('submit', (e) => {
     e.preventDefault();

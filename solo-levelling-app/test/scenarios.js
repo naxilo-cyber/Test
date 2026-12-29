@@ -456,7 +456,7 @@ const SCENARIOS = {
     await s.page.click('#leave');
     await s.page.click('#leave-yes');
     await s.until(() => !document.getElementById('setup').hidden);
-    assert.match(await s.says('#setup-notice'), /^Disconnected. Nothing of yours is left on this phone. Strava did not answer, so also remove Solo Levelling under My Apps/);
+    assert.match(await s.says('#setup-notice'), /^Disconnected. Nothing of yours is left on this phone. Strava did not confirm it, so also remove Solo Levelling under My Apps/);
     assert.equal(await s.page.evaluate(() => Object.keys(localStorage).length), 0);
   },
 
@@ -476,9 +476,11 @@ const SCENARIOS = {
       assert.equal(await s.says('#state'), 'Synced just now');
     }
     assert.ok(details(s) >= first * 3);
-    // Left alone for eight days and then opened without a connection.
+    // Left alone for eight days in Settings and then opened without a connection.
     s.strava.broken = 'offline';
+    await s.page.click('#open-settings');
     await back(8);
+    assert.equal(await s.view(), 'home');
     assert.equal(await notice(s), 'No connection to Strava. Try again');
     assert.equal(await s.says('.sl-level > span'), '—');
     for (const name of ['data', 'times', 'shoes']) assert.equal(await s.held(name), null, name);
