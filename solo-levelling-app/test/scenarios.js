@@ -694,6 +694,8 @@ const SCENARIOS = {
         await s.page.waitForTimeout(150);
         const drawn = await rows(), where = shape + ' at ' + size.width;
         assert.equal(drawn.flatMap((y) => y.deep).reduce((a, b) => a + b), list.reduce((t, a) => t + a.pr_count, 0), where);
+        const spare = await s.page.evaluate(() => { const a = document.querySelector('.sl-army'); return a.offsetHeight - a.querySelector('svg').getBoundingClientRect().height; });
+        assert.ok(Math.abs(spare) <= 1, where + ': no empty space below, ' + spare);
         for (const {gap, deep} of drawn) {
           assert.ok(Math.abs(gap) <= 2, where + ': stands on the ground, ' + gap);
           assert.ok(deep.every((n, i) => (i < deep.length - 1 ? n === deep[0] : n <= deep[0])), where + ': ' + deep);

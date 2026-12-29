@@ -197,6 +197,7 @@ html { font-size: 10px; }
 .sl-army-head { display: flex; align-items: center; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; }
 .sl-army-head > div { flex: 1 1 340px; }
 .sl-army { position: relative; margin-top: 20px; min-height: 200px; touch-action: pan-y; }
+.sl-army:has(.at) { min-height: 0; }
 .sl-army::before { content: ''; position: absolute; inset: 24px -26px -26px; pointer-events: none; background: radial-gradient(64% 78% at 50% 100%, rgba(125, 108, 240, .3), transparent 74%); }
 .sl-army > svg { position: relative; display: block; width: 100%; overflow: visible; }
 .sl-army text { font: 600 1.6rem var(--display); fill: var(--ink); } .sl-army text .n { font: 400 1.4rem var(--text); fill: #b3b0e0; }
