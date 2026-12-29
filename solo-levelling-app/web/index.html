@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Solo Levelling</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="sl">
+
+<!-- ==================== The app: a bar, four tabs, a dock ==================== -->
+<div class="view" id="home" hidden>
+  <header class="bar">
+    <div class="who">
+      <p class="name">Solo Levelling</p>
+      <p class="state" id="state" role="status">—</p>
+    </div>
+    <button type="button" class="icon" id="refresh" aria-label="Sync with Strava"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500M19.500 3.500v4.300h-4.300"/></svg></button>
+    <button type="button" class="icon" id="open-settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.500h8.500M17.500 7.500H20M4 16.500h2.500M11.500 16.500H20"/><circle cx="15" cy="7.500" r="2.500"/><circle cx="9" cy="16.500" r="2.500"/></svg></button>
+  </header>
+  <div class="notice" id="notice" role="alert" hidden><p id="notice-text"></p><button type="button" class="sl-mini-btn" id="notice-button" hidden></button></div>
+
+  <main class="tabs">
+    <div class="pull" id="pull" aria-hidden="true"><i></i></div>
+
+    <!-- ---------- Status ---------- -->
+    <div class="tab" id="tab-status">
+      <div class="sl-gate" aria-hidden="true"><img src="gate-outer.svg" alt=""><img src="gate-inner.svg" alt=""></div>
+      <div class="sl-wrap has-gate">
+        <header class="sl-win sl-note sl-c12">
+          <p class="sl-tab"><span class="sl-bang" aria-hidden="true">!</span>Notification</p>
+          <h1 class="sl-h1"><span data-note="ok">You reached Level <span data-v="status.level:int">—</span></span><span data-note="empty" hidden>Your first run starts this</span><span data-note="error" hidden>Strava did not answer</span></h1>
+          <p class="sl-sub" data-note="empty" hidden>There is nothing on foot in your Strava yet. Record a run, walk or hike, then pull down here.</p>
+          <p class="sl-sub" data-note="error" hidden>Your level has not changed. Pull down to try again.</p>
+          <p class="sl-sub" data-note="ok"><span data-ups="some">Your last level-up came from <span data-v="status.up_name">—</span> on <span class="sl-nb"><span data-v="status.up_day:date">—</span>,</span> a run of <span class="sl-nb"><span data-v="status.up_km:km2">—</span> km.</span></span> You have covered <b class="sl-nb"><span data-v="status.total_km:km2">—</span> km</b> in <span data-v="status.runs:int">—</span> runs and walks since <span class="sl-nb"><span data-v="status.since:date">—</span>.</span></p>
+          <p class="sl-fine" data-cut hidden>Only your newest 10,000 activities are read, so your true level is higher.</p>
+        </header>
+
+        <section class="sl-win sl-c8" id="status">
+          <h2 class="sl-tab">Status</h2>
+          <div class="sl-id">
+            <p class="sl-level"><span data-v="status.level:int">—</span><small>Level</small></p>
+            <dl class="sl-who">
+              <div><dt>Name</dt><dd><span data-v="profile.first_name">—</span></dd></div>
+              <div><dt>Job</dt><dd><span data-v="status.job">—</span></dd></div>
+              <div><dt>Rank</dt><dd><span data-v="ranks.hunter_rank">—</span></dd></div>
+              <div><dt>Title</dt><dd><span data-v="status.title">—</span></dd></div>
+            </dl>
+          </div>
+          <div class="sl-exp">
+            <div class="sl-exp-text">
+              <p data-show="status"><b>EXP <span data-v="status.into_level_km:km2">—</span></b> of <span data-v="status.level_km:int">—</span> km</p>
+              <p data-show="status"><span data-v="status.to_next_km:km2">—</span> km to Level <span data-v="status.next_level:int">—</span></p>
+            </div>
+            <div class="sl-cells" data-draw="exp"></div>
+          </div>
+          <dl class="sl-stats">
+            <div class="sl-stat">
+              <dt>Strength</dt>
+              <dd class="sl-val"><span data-v="status.longest_km:km2">—</span> <small>km</small></dd>
+              <dd class="sl-why" data-show="status">Longest run, <span data-v="status.longest_day:date">—</span></dd>
+            </div>
+            <div class="sl-stat">
+              <dt>Vitality</dt>
+              <dd class="sl-val"><span data-v="status.km_28:km1">—</span> <small>km</small></dd>
+              <dd class="sl-why" data-show="status">Last 4 weeks, <span class="sl-delta" data-delta="status.km_28_change:km1" data-unit=" km">—</span> on the 4 before</dd>
+            </div>
+            <div class="sl-stat">
+              <dt>Agility</dt>
+              <dd class="sl-val"><span data-v="ranks[key=5k].best">—</span></dd>
+              <dd class="sl-why" data-show="ranks">Best 5K, <span data-v="ranks[key=5k].day:date">—</span></dd>
+            </div>
+            <div class="sl-stat">
+              <dt>Sense</dt>
+              <dd class="sl-val"><span data-v="status.cadence_90:int">—</span> <small>steps/min</small></dd>
+              <dd class="sl-why" data-show="status">Typical cadence, last 90 days, <span class="sl-delta" data-delta="status.cadence_90_change:int" data-unit="">—</span> on the 90 before</dd>
+            </div>
+            <div class="sl-stat">
+              <dt>Intelligence</dt>
+              <dd class="sl-val"><span data-v="status.active_weeks:int">—</span> <small>of <span data-v="status.weeks_counted:int">—</span> weeks</small></dd>
+              <dd class="sl-why" data-show="status">Recent full weeks with a run or walk</dd>
+            </div>
+            <div class="sl-stat">
+              <dt>Fatigue</dt>
+              <dd class="sl-val"><span data-v="status.effort_7:int">—</span></dd>
+              <dd class="sl-why" data-show="status">Relative effort, last 7 days. A usual week is <span data-v="status.effort_usual:int">—</span></dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="sl-win sl-c4" id="quest">
+          <h2 class="sl-tab"><span class="sl-bang" aria-hidden="true">!</span>Weekly quest</h2>
+          <p class="sl-lead" data-quest="open">Cover <span class="sl-nb"><span data-v="quest.quest_km:int">—</span> km</span> on foot before Sunday ends.</p>
+          <p class="sl-lead" data-quest="off" hidden>Cover the week’s distance before Sunday ends.</p>
+          <p class="sl-lead" data-quest="cleared" hidden>Quest cleared. Everything from here is extra EXP.</p>
+          <ul class="sl-goals">
+            <li>
+              <span class="sl-box" data-tick="distance" aria-hidden="true"></span>
+              <p class="sl-goal">Distance</p>
+              <p class="sl-count" data-show="quest"><b><span data-v="quest.done_km:km2">—</span></b> / <span data-v="quest.quest_km:int">—</span> km</p>
+              <span class="sl-meter" data-meter="quest.done_km/quest_km"></span>
+            </li>
+            <li>
+              <span class="sl-box" data-tick="streak" aria-hidden="true"></span>
+              <p class="sl-goal">Record any activity</p>
+              <p class="sl-count" data-show="streak"><b><span data-v="streak.done:int">—</span></b> / 1</p>
+            </li>
+          </ul>
+          <div class="sl-terms">
+            <p><span>Time left</span><b data-draw="timeleft">—</b></p>
+            <p data-show="quest"><span>Reward</span><b>+<span data-v="quest.levels_won:int">—</span> level</b></p>
+          </div>
+          <div class="sl-past" data-show="weeks">
+            <p>Kilometres in the last 8 weeks</p>
+            <div data-draw="past"></div>
+          </div>
+          <p class="sl-warn" data-streak="risk">Penalty: a week with nothing recorded ends your <span class="sl-nb"><span data-v="streak.weeks:int">—</span>-week</span> streak.</p>
+          <p class="sl-warn sl-calm" data-streak="none" hidden>No streak yet. One activity this week starts it.</p>
+          <p class="sl-warn sl-safe" data-streak="safe" hidden>Your <span class="sl-nb"><span data-v="streak.weeks:int">—</span>-week</span> streak is safe this week.</p>
+        </section>
+
+        <section class="sl-win sl-c12" id="main-quest">
+          <h2 class="sl-tab">Main quest</h2>
+          <p class="sl-lead" data-saga="some">Solo Levelling Day <span data-v="saga_now.next_day:int">—</span> is waiting.</p>
+          <p class="sl-fine" data-saga="some">Day <span data-v="saga_now.last_day:int">—</span> was <span data-since="many"><span data-v="saga_now.days_since:int">—</span> days ago</span><span data-since="one" hidden>yesterday</span><span data-since="today" hidden>today</span>. Name your next run “Solo Levelling Day <span data-v="saga_now.next_day:int">—</span>” to clear it.</p>
+          <p class="sl-lead" data-saga="off" hidden>The Solo Levelling series, day by day.</p>
+          <p class="sl-lead" data-saga="none" hidden>Name a run “Solo Levelling Day 0” to start this quest.</p>
+          <ol class="sl-saga" data-draw="saga"></ol>
+        </section>
+      </div>
+    </div>
+
+    <!-- ---------- Training ---------- -->
+    <div class="tab" id="tab-training" hidden>
+      <div class="sl-wrap">
+        <section class="sl-win sl-c12" id="ranks">
+          <h2 class="sl-tab">Rank assessment</h2>
+          <p class="sl-lead" data-promotion="some">Closest promotion: <span class="sl-nb"><span data-v="ranks[nearest=true].next_rank">—</span>-rank</span> at the <span data-v="ranks[nearest=true].label">—</span>, <span data-v="ranks[nearest=true].gap">—</span> away.</p>
+          <p class="sl-lead" data-promotion="off" hidden>Your best times, held against each rank.</p>
+          <p class="sl-fine" id="times-note" hidden></p>
+          <ol class="sl-ladder">
+            <li>
+              <div class="sl-held">
+                <p class="sl-dist">Mile</p>
+                <p class="sl-time"><span data-v="ranks[key=mile].best">—</span></p>
+                <p class="sl-day"><span data-v="ranks[key=mile].day:date">—</span></p>
+              </div>
+              <div class="sl-track" data-draw="track" data-key="mile"></div>
+              <p class="sl-gap" data-gap="mile"><b><span data-v="ranks[key=mile].gap">—</span></b> to <span class="sl-nb"><span data-v="ranks[key=mile].next_rank">—</span>-rank</span></p>
+              <p class="sl-gap" data-top="mile" hidden><b>S</b> top rank held</p>
+              <p class="sl-gap" data-untried="mile" hidden>No time on Strava yet</p>
+              <p class="sl-gap" data-checking="mile" hidden>Still checking</p>
+            </li>
+            <li>
+              <div class="sl-held">
+                <p class="sl-dist">5K</p>
+                <p class="sl-time"><span data-v="ranks[key=5k].best">—</span></p>
+                <p class="sl-day"><span data-v="ranks[key=5k].day:date">—</span></p>
+              </div>
+              <div class="sl-track" data-draw="track" data-key="5k"></div>
+              <p class="sl-gap" data-gap="5k"><b><span data-v="ranks[key=5k].gap">—</span></b> to <span class="sl-nb"><span data-v="ranks[key=5k].next_rank">—</span>-rank</span></p>
+              <p class="sl-gap" data-top="5k" hidden><b>S</b> top rank held</p>
+              <p class="sl-gap" data-untried="5k" hidden>No time on Strava yet</p>
+              <p class="sl-gap" data-checking="5k" hidden>Still checking</p>
+            </li>
+            <li>
+              <div class="sl-held">
+                <p class="sl-dist">10K</p>
+                <p class="sl-time"><span data-v="ranks[key=10k].best">—</span></p>
+                <p class="sl-day"><span data-v="ranks[key=10k].day:date">—</span></p>
+              </div>
+              <div class="sl-track" data-draw="track" data-key="10k"></div>
+              <p class="sl-gap" data-gap="10k"><b><span data-v="ranks[key=10k].gap">—</span></b> to <span class="sl-nb"><span data-v="ranks[key=10k].next_rank">—</span>-rank</span></p>
+              <p class="sl-gap" data-top="10k" hidden><b>S</b> top rank held</p>
+              <p class="sl-gap" data-untried="10k" hidden>No time on Strava yet</p>
+              <p class="sl-gap" data-checking="10k" hidden>Still checking</p>
+            </li>
+            <li>
+              <div class="sl-held">
+                <p class="sl-dist">Half marathon</p>
+                <p class="sl-time"><span data-v="ranks[key=half].best">—</span></p>
+                <p class="sl-day"><span data-v="ranks[key=half].day:date">—</span></p>
+              </div>
+              <div class="sl-track" data-draw="track" data-key="half"></div>
+              <p class="sl-gap" data-gap="half"><b><span data-v="ranks[key=half].gap">—</span></b> to <span class="sl-nb"><span data-v="ranks[key=half].next_rank">—</span>-rank</span></p>
+              <p class="sl-gap" data-top="half" hidden><b>S</b> top rank held</p>
+              <p class="sl-gap" data-untried="half" hidden>No time on Strava yet</p>
+              <p class="sl-gap" data-checking="half" hidden>Still checking</p>
+            </li>
+          </ol>
+          <p class="sl-key"><span><i class="is-gem"></i>Best time</span><span><i class="is-gem is-old"></i>Second and third best</span></p>
+        </section>
+
+        <section class="sl-win sl-c7" id="training">
+          <h2 class="sl-tab">Training log</h2>
+          <p class="sl-lead" data-lack="quest" hidden>Distance each week, against the quest.</p>
+          <p class="sl-lead" data-show="quest"><span data-v="quest.weeks_cleared:int">—</span> of the last <span data-v="quest.weeks:int">—</span> weeks cleared the <span class="sl-nb"><span data-v="quest.quest_km:int">—</span> km</span> quest.</p>
+          <div class="sl-chart" data-draw="weeks"></div>
+          <p class="sl-key"><span><i></i>Quest cleared</span><span><i class="is-dim"></i>Not cleared</span></p>
+        </section>
+
+        <section class="sl-win sl-c5" id="pace">
+          <h2 class="sl-tab">Speed</h2>
+          <p class="sl-lead" data-lack="pace_shift" hidden>Your pace, run by run.</p>
+          <p class="sl-lead" data-show="pace_shift">Your typical pace went from <span data-v="pace_shift.from">—</span> to <span data-v="pace_shift.to">—</span> a kilometre in two years.</p>
+          <div class="sl-chart" data-draw="pace"></div>
+          <p class="sl-key"><span><i class="is-dot"></i>One run of 3 km or more</span><span><i class="is-line"></i>Median of 10 runs</span></p>
+        </section>
+
+        <section class="sl-win sl-c12" id="climb">
+          <h2 class="sl-tab">Level history</h2>
+          <p class="sl-lead" data-lack="climb" hidden>Your level after every run and walk.</p>
+          <p class="sl-lead" data-show="climb"><span data-v="climb.level_ups_24_months:int">—</span> of your <span data-v="climb.level_ups:int">—</span> <span class="sl-nb">level-ups</span> came in the last 24 months.</p>
+          <div class="sl-chart" data-draw="climb"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ---------- Army ---------- -->
+    <div class="tab" id="tab-army" hidden>
+      <div class="sl-wrap">
+        <section class="sl-win sl-c12 is-shadow" id="shadow-army">
+          <h2 class="sl-tab">Shadow army</h2>
+          <div class="sl-army-head">
+            <div>
+              <p class="sl-lead" data-lack="newest_shadows" hidden>Every personal record on a run raises a shadow.</p>
+              <p class="sl-lead" data-show="newest_shadows"><span data-v="status.records:int">—</span> shadows, one for every personal record Strava counted on your runs.</p>
+              <p class="sl-fine" data-show="newest_shadows">Newest: <span data-v="newest_shadows.records:int">—</span> from <span data-v="newest_shadows.name">—</span> on <span data-v="newest_shadows.day:date">—</span>. Horned shadows were won in a race. Tap one to see its run.</p>
+            </div>
+            <button type="button" class="sl-btn is-violet sl-arise" data-arise data-show="newest_shadows">Arise</button>
+          </div>
+          <div class="sl-army" data-draw="army"></div>
+        </section>
+
+        <section class="sl-win sl-c7" id="skills">
+          <h2 class="sl-tab">Passive skills</h2>
+          <p class="sl-fine">A skill gains a level each time a run uses it.</p>
+          <ul class="sl-skills">
+            <li>
+              <p class="sl-skill">Night hunter</p>
+              <p class="lv">Lv <b><span data-v="skills[skill=night].level:int">—</span></b></p>
+              <p class="how">Start at <span class="sl-nb"><span data-v="skills[skill=night].limit:int">—</span>:00</span> or later</p>
+              <span class="sl-meter" data-meter="skills[skill=night].share"></span>
+            </li>
+            <li>
+              <p class="sl-skill">Dawn raider</p>
+              <p class="lv">Lv <b><span data-v="skills[skill=dawn].level:int">—</span></b></p>
+              <p class="how">Start before <span class="sl-nb"><span data-v="skills[skill=dawn].limit:int">—</span>:00</span></p>
+              <span class="sl-meter" data-meter="skills[skill=dawn].share"></span>
+            </li>
+            <li>
+              <p class="sl-skill">Long range</p>
+              <p class="lv">Lv <b><span data-v="skills[skill=long].level:int">—</span></b></p>
+              <p class="how">Go <span data-v="skills[skill=long].limit:int">—</span> km or further</p>
+              <span class="sl-meter" data-meter="skills[skill=long].share"></span>
+            </li>
+            <li>
+              <p class="sl-skill">Haste</p>
+              <p class="lv">Lv <b><span data-v="skills[skill=haste].level:int">—</span></b></p>
+              <p class="how">Average faster than <span class="sl-nb"><span data-v="skills[skill=haste].limit:int">—</span>:00 /km</span></p>
+              <span class="sl-meter" data-meter="skills[skill=haste].share"></span>
+            </li>
+            <li>
+              <p class="sl-skill">Second wind</p>
+              <p class="lv">Lv <b><span data-v="skills[skill=wind].level:int">—</span></b></p>
+              <p class="how">Go again the day after a run</p>
+              <span class="sl-meter" data-meter="skills[skill=wind].share"></span>
+            </li>
+          </ul>
+        </section>
+
+        <section class="sl-win sl-c5" id="inventory">
+          <h2 class="sl-tab">Inventory</h2>
+          <p class="sl-fine">Distance on each pair of shoes. <span data-bare="many"><span data-v="untagged.runs:int">—</span> runs have no pair set on Strava, so the true wear is higher.</span><span data-bare="one" hidden>One run has no pair set on Strava, so the true wear is higher.</span></p>
+          <ul class="sl-items" data-draw="shoes"></ul>
+        </section>
+      </div>
+    </div>
+
+    <!-- ---------- Gates ---------- -->
+    <div class="tab" id="tab-gates" hidden>
+      <div class="sl-wrap">
+        <section class="sl-win sl-c12" id="dungeon-log">
+          <h2 class="sl-tab">Dungeon log</h2>
+          <p class="sl-lead">Every run is a gate. The further you go, the higher its rank.</p>
+          <p class="sl-fine">Tap a name to open the run on Strava.</p>
+          <div class="sl-tools">
+            <div class="sl-chips" role="group" aria-label="Show gates of one rank">
+              <button type="button" class="sl-chip" data-gate="" aria-pressed="true"><b>All</b><span data-v="status.runs:int">—</span></button>
+              <button type="button" class="sl-chip" data-gate="S" aria-pressed="false"><b>S</b><span data-v="gates[rank=S].cleared:int">—</span></button>
+              <button type="button" class="sl-chip" data-gate="A" aria-pressed="false"><b>A</b><span data-v="gates[rank=A].cleared:int">—</span></button>
+              <button type="button" class="sl-chip" data-gate="B" aria-pressed="false"><b>B</b><span data-v="gates[rank=B].cleared:int">—</span></button>
+              <button type="button" class="sl-chip" data-gate="C" aria-pressed="false"><b>C</b><span data-v="gates[rank=C].cleared:int">—</span></button>
+              <button type="button" class="sl-chip" data-gate="D" aria-pressed="false"><b>D</b><span data-v="gates[rank=D].cleared:int">—</span></button>
+              <button type="button" class="sl-chip" data-gate="E" aria-pressed="false"><b>E</b><span data-v="gates[rank=E].cleared:int">—</span></button>
+            </div>
+            <label class="sl-sort">Sort by <select data-sort>
+              <option value="day">Newest</option><option value="km">Longest</option><option value="pace_s">Fastest pace</option><option value="effort">Most effort</option><option value="records">Most records</option>
+            </select></label>
+          </div>
+          <table class="sl-log">
+            <thead><tr><th>Gate</th><th>Run</th><th>Date</th><th class="n">Distance, km</th><th class="n">Pace, /km</th><th class="n">Time</th><th class="n">Effort</th><th class="n">Records</th></tr></thead>
+            <tbody data-draw="log"></tbody>
+          </table>
+          <p class="sl-none" data-log-none hidden>No gates here yet.</p>
+          <button type="button" class="sl-btn sl-more" data-more hidden><span data-more-label="all">Show all</span><span data-more-label="few" hidden>Show the first 10</span></button>
+        </section>
+
+        <details class="sl-win sl-rules sl-c12" id="rules">
+          <summary>How levels and ranks work</summary>
+          <div class="sl-rules-in">
+            <p class="wide">Strava has no levels, quests, gates or ranks. This app makes them up from your activities with the rules below. Distances, times, effort and records are Strava’s own.</p>
+            <div>
+              <h3>Levels</h3>
+              <p><span data-show="status">Every <span data-v="status.level_km:int">—</span> km you run, walk or hike is one level.</span><span data-lack="status" hidden>The distance you run, walk or hike adds up to levels.</span> Rides, swims and gym sessions do not count towards it, but they do keep your streak alive.</p>
+              <p>Weeks run from Monday to Sunday, in this phone’s time zone.</p>
+              <h3>Job and title</h3>
+              <p>Your job is the time of day when more than half your runs start. Your title is the longest race distance you have covered in one run.</p>
+            </div>
+            <div>
+              <h3>Gate ranks</h3>
+              <p>A run’s distance sets its gate. A run tagged as a race on Strava is a boss.</p>
+              <table class="sl-mini">
+                <thead><tr><th>Gate</th><th>From, km</th><th>Cleared</th></tr></thead>
+                <tbody data-draw="gate-rules"></tbody>
+              </table>
+            </div>
+            <div class="wide">
+              <h3>Hunter rank</h3>
+              <p>Your fastest time at each distance is held against these limits, and anything slower than D is E. Your overall rank is the best one you hold. The limits are round numbers picked for this app, not a race standard.</p>
+              <table class="sl-mini">
+                <thead><tr><th>Under</th><th>Mile</th><th>5K</th><th>10K</th><th>Half</th></tr></thead>
+                <tbody data-draw="rank-rules"></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </main>
+
+  <nav class="dock" aria-label="Sections">
+    <button type="button" data-tab="status" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h13v13l-3 3H4V7zM8.500 10h7M8.500 14h4.500"/></svg>Status</button>
+    <button type="button" data-tab="training"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500 12 6l7 6.500M5 18.500 12 12l7 6.500"/></svg>Training</button>
+    <button type="button" data-tab="army"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.800c-2.600 0-3.900 2-3.900 4.300 0 1.600.6 2.700 1.300 3.500-2.500.9-4.200 3.200-4.400 6.800l-.5 3.800 2.600-1.100 2.300 1.500 2.600-1.600 2.600 1.600 2.300-1.500 2.600 1.100-.5-3.800c-.2-3.600-1.900-5.900-4.400-6.800.7-.8 1.300-1.900 1.300-3.500 0-2.300-1.300-4.300-3.900-4.300zM10.300 7.200l1 .6M13.700 7.200l-1 .6"/></svg>Army</button>
+    <button type="button" data-tab="gates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500a8.500 8.500 0 1 1-7.800 5.100M12 7.500a4.500 4.500 0 1 0 4.200 2.900M5.600 5.600a8.500 8.500 0 0 1 2.200-1.400"/></svg>Gates</button>
+  </nav>
+</div>
+
+<!-- ==================== First-time set-up ==================== -->
+<div class="view" id="setup" hidden>
+  <div class="scroll">
+    <div class="sl-gate" aria-hidden="true"><img src="gate-outer.svg" alt=""><img src="gate-inner.svg" alt=""></div>
+    <div class="sl-wrap has-gate">
+      <header class="sl-win sl-note sl-c12">
+        <p class="sl-tab"><span class="sl-bang" aria-hidden="true">!</span>Notification</p>
+        <h1 class="sl-h1">Connect your Strava</h1>
+        <p class="sl-sub">Your level, quests and ranks come from your own activities. They go straight from Strava to this phone and nowhere else. Strava asks for a key first, and you only make it once.</p>
+      </header>
+      <div class="notice is-inline sl-c12" id="setup-notice" role="alert" hidden><p></p></div>
+
+      <section class="sl-win sl-c12">
+        <h2 class="sl-tab">1. Make your key</h2>
+        <p class="sl-lead">Open Strava’s API page and fill in the form like this.</p>
+        <dl class="sl-form">
+              <div><dt>Application Name</dt><dd><b>Solo Levelling</b></dd><button type="button" class="sl-mini-btn" data-copy="Solo Levelling">Copy</button></div>
+              <div><dt>Category</dt><dd>Any one</dd></div>
+              <div><dt>Club</dt><dd>Leave it empty</dd></div>
+              <div><dt>Website</dt><dd><b>http://localhost</b></dd><button type="button" class="sl-mini-btn" data-copy="http://localhost">Copy</button></div>
+              <div><dt>Description</dt><dd>Anything</dd></div>
+              <div><dt>Authorization Callback Domain</dt><dd><b>localhost</b></dd><button type="button" class="sl-mini-btn" data-copy="localhost">Copy</button></div>
+        </dl>
+        <p class="sl-fine">The callback domain has to be exactly <b>localhost</b>. If Strava asks for an icon next, any picture will do.</p>
+        <button type="button" class="sl-btn is-wide" id="open-key-page">Open Strava’s API page</button>
+        <p class="sl-fine">Do you already have an API application there? Use that one, and set its callback domain to <b>localhost</b>.</p>
+      </section>
+
+      <section class="sl-win sl-c12">
+        <h2 class="sl-tab">2. Copy it here</h2>
+        <p class="sl-lead">Strava then shows your Client ID and Client Secret.</p>
+        <form id="key-form" novalidate>
+            <div class="field">
+              <label for="client-id">Client ID</label>
+              <div class="line"><input id="client-id" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="numeric" enterkeyhint="next"><button type="button" class="sl-mini-btn" data-paste="client-id">Paste</button></div>
+              <p class="wrong" id="client-id-wrong" role="alert" hidden></p>
+            </div>
+            <div class="field">
+              <label for="client-secret">Client Secret</label>
+              <div class="line"><input id="client-secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="button" class="sl-mini-btn" data-paste="client-secret">Paste</button></div>
+              <p class="wrong" id="client-secret-wrong" role="alert" hidden></p>
+            </div>
+          <p class="sl-fine">The secret stays hidden on Strava until you show it. You do not need the two tokens on that page.</p>
+          <button type="submit" class="sl-btn is-main is-wide">Connect to Strava</button>
+        </form>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Waiting for Strava's answer ==================== -->
+<div class="view" id="wait" hidden>
+  <div class="scroll">
+    <div class="sl-gate" aria-hidden="true"><img src="gate-outer.svg" alt=""><img src="gate-inner.svg" alt=""></div>
+    <div class="sl-wrap has-gate">
+      <section class="sl-win sl-note sl-c12">
+        <p class="sl-tab"><span class="sl-bang" aria-hidden="true">!</span>Notification</p>
+        <h1 class="sl-h1" id="wait-title">Waiting for Strava</h1>
+        <p class="sl-sub" id="wait-text">Tap “Authorize” on Strava’s screen and leave every box ticked. Strava then brings you back here.</p>
+        <button type="button" class="sl-btn is-main is-wide" id="ask-again">Open Strava again</button>
+        <button type="button" class="sl-link" id="change-key">Change the key</button>
+      </section>
+      <div class="notice is-inline sl-c12" id="wait-notice" role="alert" hidden><p></p></div>
+
+      <details class="sl-win sl-rules sl-c12" id="by-hand">
+        <summary>Strava did not bring me back</summary>
+        <div class="sl-rules-in">
+          <div class="wide">
+            <p>If Strava says that <b>redirect_uri</b> is invalid, set the Authorization Callback Domain on its API page to <b>localhost</b>, then try again.</p>
+            <p>If you approved it but stayed on Strava, finish by hand:</p>
+            <ol class="sl-steps">
+              <li>Approve it once more, this time in the browser. <button type="button" class="sl-mini-btn" id="ask-browser">Open the browser</button></li>
+              <li>The browser then lands on a page that does not load. That is expected. Copy the whole address of that page.</li>
+              <li>Paste the address here.</li>
+            </ol>
+            <div class="field">
+              <label for="return-address">Address of the page</label>
+              <div class="line"><input id="return-address" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url" enterkeyhint="go"><button type="button" class="sl-mini-btn" data-paste="return-address">Paste</button></div>
+              <p class="wrong" id="return-address-wrong" role="alert" hidden></p>
+            </div>
+            <button type="button" class="sl-btn is-wide" id="finish-by-hand">Finish</button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Settings ==================== -->
+<div class="view" id="settings" hidden>
+  <header class="bar">
+    <button type="button" class="icon" id="close-settings" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg></button>
+    <div class="who"><h1 class="name">Settings</h1></div>
+  </header>
+  <div class="scroll">
+    <div class="sl-wrap">
+      <section class="sl-win sl-c12">
+        <h2 class="sl-tab">Strava</h2>
+        <p class="sl-lead">Connected as <span data-v="profile.first_name">—</span>.</p>
+        <p class="sl-fine" id="held"></p>
+        <button type="button" class="sl-btn is-wide" id="reread">Read everything again</button>
+        <p class="sl-fine">Use this if a best time or a pair of shoes looks out of date.</p>
+        <button type="button" class="sl-btn is-wide is-quiet" id="leave">Disconnect</button>
+        <div class="sure" id="leave-sure" hidden>
+          <p>This deletes the sign-in, your key and the saved activities from this phone. Your activities on Strava stay as they are.</p>
+          <div class="pair"><button type="button" class="sl-btn is-bad" id="leave-yes">Delete and disconnect</button><button type="button" class="sl-btn" id="leave-no">Keep it</button></div>
+        </div>
+      </section>
+
+      <section class="sl-win sl-c12">
+        <h2 class="sl-tab">About</h2>
+        <p class="sl-fine">Solo Levelling <span id="version"></span>. A private app, not made or approved by Strava or by the makers of the series. Activity data powered by Strava.</p>
+        <p class="sl-fine">Typefaces: Chakra Petch and Exo 2, under the SIL Open Font License. Charts: D3, under the ISC licence.</p>
+      </section>
+
+      <details class="sl-win sl-rules sl-c12">
+        <summary>If Strava changes its address</summary>
+        <div class="sl-rules-in">
+          <div class="wide">
+            <p>Strava is moving its data to a new address during 2027, and the app looks for it by itself. Only change this if syncing stops and Strava names another address.</p>
+            <form id="home-form" novalidate>
+              <div class="field">
+                <label for="home-address">Address</label>
+                <div class="line"><input id="home-address" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button type="submit" class="sl-mini-btn">Save</button></div>
+                <p class="wrong" id="home-address-wrong" role="alert" hidden></p>
+              </div>
+            </form>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</div>
+
+<script src="d3.min.js"></script>
+<script src="phone.js"></script>
+<script src="core.js"></script>
+<script src="rules.js"></script>
+<script src="strava.js"></script>
+<script src="draw.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
