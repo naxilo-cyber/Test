@@ -70,18 +70,21 @@ def icon(name):
 
 # Left edge, right edge and middle of each figure on the sheet, and how far down its eyes and jewels glow.
 FIGURES = {'soldier': (26, 320, 171, 370), 'knight': (358, 690, 530, 320), 'commander': (715, 1116, 917, 385), 'champion': (1140, 1521, 1331, 300)}
+# The seven grades of the series: which figure each one wears, how far its colour turns (of 256) and how much brighter it is.
+GRADES = {'normal': ('soldier', 0, 1), 'elite': ('soldier', -14, 1.15), 'knight': ('knight', 0, 1), 'elite_knight': ('knight', -14, 1.15),
+          'general': ('commander', 0, 1), 'marshal': ('champion', 0, 1), 'grand_marshal': ('commander', 22, 1.25)}
 # The top of the highest horn, and the ground.
 TOP, FEET = 77, 903
 HALF, ROOM, BELOW = 204, 26, 6   # half of the widest figure, room for the dark edge, and room under the feet
 SCALE = 1 / 3
 
 
-def brighter(rgb):
+def brighter(rgb, turn, light):
     """Turns up the light on the armour. The edges go pale first, and the dark plates stay dark."""
     h, s, v = rgb.convert('HSV').split()
-    h = h.point(lambda x: (x - 3) % 256)                     # a touch towards the blue of the app
+    h = h.point(lambda x: (x - 3 + turn) % 256)                     # a touch towards the blue of the app
     v = v.point(lambda x: round(255 * (x / 255) ** .84))
-    return ImageEnhance.Brightness(Image.merge('HSV', (h, s, v)).convert('RGB')).enhance(1.5)
+    return ImageEnhance.Brightness(Image.merge('HSV', (h, s, v)).convert('RGB')).enhance(1.5 * light)
 
 
 def burning(rgb, alpha, down):
@@ -100,13 +103,14 @@ def shadows():
     sheet = Image.open(os.path.join(HERE, 'shadows.webp')).convert('RGBA')
     wide, high = 2 * (HALF + ROOM), FEET - TOP + ROOM + BELOW
     size = (round(wide * SCALE), round(high * SCALE))
-    for name, (left, right, middle, down) in FIGURES.items():
+    for name, (figure, turn, light) in GRADES.items():
+        left, right, middle, down = FIGURES[figure]
         one = sheet.crop((left, TOP, right, FEET))
         alpha = Image.new('L', (wide, high), 0)
         alpha.paste(one.getchannel('A'), (HALF + ROOM - (middle - left), ROOM))
         rgb = Image.new('RGB', (wide, high))
         rgb.paste(one.convert('RGB'), (HALF + ROOM - (middle - left), ROOM))
-        rgb = burning(brighter(rgb), alpha, down - TOP + ROOM)
+        rgb = burning(brighter(rgb, turn, light), alpha, down - TOP + ROOM)
         small = lambda im: im.convert('RGBa').resize(size, Image.LANCZOS).convert('RGBA')
         save(small(Image.merge('RGBA', (*rgb.split(), alpha))), f'web/shadows/{name}.webp', quality=86, alpha_quality=88)
         # The same outline, dark and a little larger. It stands behind the figure and hides the row behind it.

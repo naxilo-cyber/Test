@@ -597,6 +597,21 @@ const SCENARIOS = {
     assert.equal(syncs(), before + 1);
   },
 
+  async 'the job changes at level 40 and at level 100'(s) {
+    let first = true;
+    for (const [km, job] of [[380, 'Assassin'], [400, 'Necromancer'], [980, 'Necromancer'], [1000, 'Shadow Monarch']]) {
+      // Runs of 10 km. A level takes 10 km.
+      s.strava.data.activities = Array.from({length: km / 10}, (_, i) => run(18000000900 - i, {distance: 10000, start_date_local: new Date(NOW - i * 2 * DAY).toISOString().slice(0, 19) + 'Z'}));
+      if (first) { await s.connect(); first = false; } else { await s.page.click('#open-settings'); await s.page.click('#reread'); }
+      await s.page.waitForTimeout(120);
+      await s.settled();
+      await s.until((n) => dash.data('status').data?.[0]?.runs === n, km / 10);
+      await s.page.click('[data-tab=status]');
+      const level = await s.page.evaluate(() => dash.data('status').data[0].level);
+      assert.equal(await s.says('[data-v="status.job"]'), job, km + ' km is level ' + level);
+    }
+  },
+
   async 'the title follows the longest run'(s) {
     let first = true;
     for (const [metres, title] of [[9990, 'None'], [10010, 'Wolf Slayer'], [21100, 'One Who Overcame Adversity'], [42195, 'Demon Hunter']]) {
@@ -624,19 +639,20 @@ const SCENARIOS = {
     await s.until(() => document.querySelector('.sl-army.is-rising'));
     assert.match(await s.says('#shadow-army'), /^SHADOW ARMY An army of 20, one shadow for every personal record Strava counted\. Newest: 2 from Lunch Run on 30 Dec 2026/i);
     assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.sl-kinds li')].map((li) => li.innerText.replace(/\s+/g, ' ').trim())),
-      ['Soldiers 3 Runs with fewer than 3 records', 'Knights 9 Runs with 3 records or more', 'Commanders 1 One leads each run with 5 or more', 'Champions 7 Every record won in a race']);
+      ['Normal 1 Runs with 1 record', 'Elite 2 Runs with 2 records', 'Knight 4 Runs with 3 or 4 records', 'Elite Knight 5 Runs with 5 records or more', 'General 1 One leads each group of Elite Knights',
+        'Marshal 6 Every record won in a race', 'Grand Marshal 1 Leads the run with the most records']);
     const drawn = (cls) => s.page.evaluate((q) => {
       const kinds = {};
       document.querySelectorAll('.sl-army ' + q).forEach((el) => { const k = /shadows\/(.*)\.webp/.exec(el.getAttribute('href'))[1]; kinds[k] = (kinds[k] || 0) + 1; });
       return kinds;
     }, cls);
-    assert.deepEqual(await drawn('.man'), {soldier: 3, knight: 9, commander: 1, champion: 7});
-    assert.deepEqual(await drawn('.dark'), {'soldier-back': 3, 'knight-back': 9, 'commander-back': 1, 'champion-back': 7});
-    assert.deepEqual(await drawn('.is-new .man'), {soldier: 2});
+    assert.deepEqual(await drawn('.man'), {normal: 1, elite: 2, knight: 4, elite_knight: 5, general: 1, marshal: 6, grand_marshal: 1});
+    assert.deepEqual(await drawn('.dark'), {'normal-back': 1, 'elite-back': 2, 'knight-back': 4, 'elite_knight-back': 5, 'general-back': 1, 'marshal-back': 6, 'grand_marshal-back': 1});
+    assert.deepEqual(await drawn('.is-new .man'), {elite: 2});
     assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.sl-army text')].map((t) => t.textContent)), ['20255', '202615']);
     // Every picture they are made of can be read.
     const files = await s.page.evaluate(() => [...new Set([...document.querySelectorAll('.sl-army image, .sl-kinds img')].map((el) => el.getAttribute('href') || el.getAttribute('src')))]);
-    assert.equal(files.length, 8);
+    assert.equal(files.length, 14);
     for (const file of files) assert.deepEqual(await s.page.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); return [i.naturalWidth, i.naturalHeight]; }, file), [153, 286], file);
   },
 
@@ -649,17 +665,19 @@ const SCENARIOS = {
     await s.page.waitForTimeout(2500);
     const lit = () => s.page.evaluate(() => ({on: [...document.querySelectorAll('.sl-army .is-on .man')].map((el) => /shadows\/(\w+)/.exec(el.getAttribute('href'))[1]).sort(), dim: !!document.querySelector('.sl-army .has-on')}));
     const tip = () => s.says('.sl-army .sl-tip');
-    // The first commander in a back row that is on the screen: only head and shoulders show.
+    await s.page.evaluate(() => { document.getElementById('tab-army').scrollTop = 260; });
+    await s.page.waitForTimeout(200);
+    // The first general in a back row that is on the screen: only head and shoulders show.
     const head = await s.page.evaluate(() => {
       const at = (el) => el.getBoundingClientRect();
       const all = [...document.querySelectorAll('.sl-army .man')].filter((el) => at(el).top > 130 && at(el).bottom < innerHeight - 110 && +el.getAttribute('opacity') < 1);
-      const r = at(all.find((el) => /commander/.test(el.getAttribute('href'))));
+      const r = at(all.find((el) => /\/general/.test(el.getAttribute('href'))));
       return [r.left + r.width / 2, r.top + r.height * .3];
     });
     await s.page.touchscreen.tap(...head);
     const [, many, name] = /^(\d) shadows (Run \d+) 5\.21 km, \d+ \w+ 202\d$/.exec(await tip());
     assert.equal(s.strava.data.activities.find((a) => a.name === name).pr_count, +many);
-    assert.deepEqual(await lit(), {on: ['commander', ...Array(many - 1).fill('knight')], dim: true});
+    assert.deepEqual(await lit(), {on: [...Array(many - 1).fill('elite_knight'), 'general'], dim: true});
     // The same tap again puts the light out, and so does one outside the army.
     await s.page.touchscreen.tap(...head);
     assert.deepEqual([await tip(), await lit()], [null, {on: [], dim: false}]);

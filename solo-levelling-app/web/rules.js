@@ -63,7 +63,7 @@ dash.calc('runs', {
 dash.calc('status', {
   inputs: ['runs'],
   title: 'Status window',
-  description: 'Your level and the numbers behind each stat, as of today. The title comes from your longest run: Wolf Slayer from 10 km, One Who Overcame Adversity from a half marathon, Demon Hunter from a marathon.',
+  description: 'Your level and the numbers behind each stat, as of today. The job is Assassin, from level 40 Necromancer and from level 100 Shadow Monarch. The title comes from your longest run: Wolf Slayer from 10 km, One Who Overcame Adversity from a half marathon, Demon Hunter from a marathon.',
   fn: (runs) => {
     if (!runs.length) return [];
     const now = new Date(), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5;
@@ -82,14 +82,13 @@ dash.calc('status', {
     const cadenceBefore = median(between(90, 180).filter((r) => /Run/.test(r.sport)).map((r) => r.cadence));
     const thisMonday = today - (new Date(today * 864e5).getUTCDay() + 6) % 7;
     const weekNo = (r) => (thisMonday - Date.parse(r.week + 'T00:00:00Z') / 864e5) / 7;
-    const night = runs.filter((r) => r.hour >= 19 || r.hour < 4).length / runs.length;
-    const early = runs.filter((r) => r.hour >= 4 && r.hour < 8).length / runs.length;
     return [{
       level: last.level, next_level: last.level + 1,
       into_level_km: last.into_level_km, to_next_km: last.to_next_km, level_km: Math.round(last.into_level_km + last.to_next_km),
       total_km: last.total_km, runs: runs.length, since: runs[0].day,
       up_name: up?.name ?? null, up_day: up?.day ?? null, up_km: up?.km ?? null,
-      job: night > 0.5 ? 'Night runner' : early > 0.5 ? 'Dawn runner' : 'Runner',
+      // As in the series: the job change quest comes at level 40.
+      job: last.level >= 100 ? 'Shadow Monarch' : last.level >= 40 ? 'Necromancer' : 'Assassin',
       // The three titles the System gives in the series, in the order they are won there. Before the first one there is none.
       title: longest.km >= 42.19 ? 'Demon Hunter' : longest.km >= 21 ? 'One Who Overcame Adversity' : longest.km >= 10 ? 'Wolf Slayer' : 'None',
       longest_km: longest.km, longest_day: longest.day,
@@ -334,18 +333,22 @@ dash.calc('skills', {
 
 dash.calc('shadow_ranks', {
   inputs: [],
-  title: 'Ranks of shadows',
-  description: 'How many personal records a run needs before its shadows are knights, and before a commander leads them.',
-  fn: () => [{knights_from: 3, commander_from: 5}]
+  title: 'Grades of shadows',
+  description: 'How many personal records a run needs before its shadows reach a grade.',
+  fn: () => [{elite_from: 2, knight_from: 3, elite_knight_from: 5}]
 });
 
 dash.calc('shadows', {
   inputs: ['runs', 'shadow_ranks'],
   title: 'Shadows, oldest first',
-  description: 'One shadow for each personal record that Strava counted. Every record won in a race is a champion. On other runs it depends on how many records the run brought.',
-  fn: (runs, [{knights_from, commander_from}]) => {
-    const kind = (r, i) => (r.race ? 'champion' : i === 0 && r.records >= commander_from ? 'commander' : r.records >= knights_from ? 'knight' : 'soldier');
-    return runs.filter((r) => r.records > 0).flatMap((r) => Array.from({length: r.records}, (_, i) => ({
+  description: 'One shadow for each personal record that Strava counted, in the seven grades of the series. Every record won in a race is a Marshal. On other runs the grade depends on how many records the run brought, and a General leads the largest groups. The one Grand Marshal leads the run with the most records of all.',
+  fn: (runs, [{elite_from, knight_from, elite_knight_from}]) => {
+    const won = runs.filter((r) => r.records > 0);
+    const best = won.reduce((a, r) => (r.records >= elite_knight_from && r.records > (a?.records ?? 0) ? r : a), null);
+    const kind = (r, i) => (i === 0 && r === best ? 'grand_marshal' : r.race ? 'marshal'
+      : r.records >= elite_knight_from ? (i === 0 ? 'general' : 'elite_knight')
+        : r.records >= knight_from ? 'knight' : r.records >= elite_from ? 'elite' : 'normal');
+    return won.flatMap((r) => Array.from({length: r.records}, (_, i) => ({
       kind: kind(r, i), year: r.day.slice(0, 4), run_id: r.id, name: r.name, day: r.day, km: r.km, records: r.records
     })));
   }
@@ -353,9 +356,9 @@ dash.calc('shadows', {
 
 dash.calc('shadow_kinds', {
   inputs: ['shadows'],
-  title: 'Shadows of each kind',
-  description: 'How many soldiers, knights, commanders and champions stand in your army.',
-  fn: (shadows) => ['soldier', 'knight', 'commander', 'champion'].map((kind) => ({kind, shadows: shadows.filter((s) => s.kind === kind).length}))
+  title: 'Shadows of each grade',
+  description: 'How many shadows of each grade stand in your army.',
+  fn: (shadows) => ['normal', 'elite', 'knight', 'elite_knight', 'general', 'marshal', 'grand_marshal'].map((kind) => ({kind, shadows: shadows.filter((s) => s.kind === kind).length}))
 });
 
 dash.calc('newest_shadows', {

@@ -337,7 +337,7 @@ dash.draw('saga', (list) => {
 
 // The pictures in shadows/ share one size, counted in these units. The feet stand in the middle, at "foot" (see art/make.py).
 const PICTURE = {w: 460, h: 858, foot: 852, tall: 826};
-const LEADS = ['soldier', 'knight', 'champion', 'commander']; // who stands in front of whom in the same row
+const LEADS = ['normal', 'elite', 'knight', 'elite_knight', 'marshal', 'general', 'grand_marshal']; // who stands in front of whom in the same row
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const rise = (el) => {
   el.classList.remove('is-waiting', 'is-rising');
