@@ -70,9 +70,10 @@ def icon(name):
 
 # Left edge, right edge and middle of each figure on the sheet, and how far down its eyes and jewels glow.
 FIGURES = {'soldier': (26, 320, 171, 370), 'knight': (358, 690, 530, 320), 'commander': (715, 1116, 917, 385), 'champion': (1140, 1521, 1331, 300)}
-# The seven grades of the series: which figure each one wears, how far its colour turns (of 256) and how much brighter it is.
+# The seven grades of the series, and Igris in crimson: which figure each one wears, how far its colour turns (of 256) and how much brighter it is.
 GRADES = {'normal': ('soldier', 0, 1), 'elite': ('soldier', -14, 1.15), 'knight': ('knight', 0, 1), 'elite_knight': ('knight', -14, 1.15),
-          'general': ('commander', 0, 1), 'marshal': ('champion', 0, 1), 'grand_marshal': ('commander', 22, 1.25)}
+          'general': ('commander', 0, 1), 'marshal': ('champion', 0, 1), 'grand_marshal': ('commander', 22, 1.25),
+          'igris': ('knight', 74, 1.2)}
 # The top of the highest horn, and the ground.
 TOP, FEET = 77, 903
 HALF, ROOM, BELOW = 204, 26, 6   # half of the widest figure, room for the dark edge, and room under the feet

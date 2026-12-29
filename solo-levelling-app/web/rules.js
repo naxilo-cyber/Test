@@ -341,11 +341,12 @@ dash.calc('shadow_ranks', {
 dash.calc('shadows', {
   inputs: ['runs', 'shadow_ranks'],
   title: 'Shadows, oldest first',
-  description: 'One shadow for each personal record that Strava counted, in the seven grades of the series. Every record won in a race is a Marshal. On other runs the grade depends on how many records the run brought, and a General leads the largest groups. The one Grand Marshal leads the run with the most records of all.',
+  description: 'One shadow for each personal record that Strava counted, in the seven grades of the series. Every record won in a race is a Marshal. On other runs the grade depends on how many records the run brought, and a General leads the largest groups. The one Grand Marshal leads the run with the most records of all. Igris is the first knight of the army.',
   fn: (runs, [{elite_from, knight_from, elite_knight_from}]) => {
     const won = runs.filter((r) => r.records > 0);
     const best = won.reduce((a, r) => (r.records >= elite_knight_from && r.records > (a?.records ?? 0) ? r : a), null);
-    const kind = (r, i) => (i === 0 && r === best ? 'grand_marshal' : r.race ? 'marshal'
+    const first = won.find((r) => !r.race && r.records >= knight_from);
+    const kind = (r, i) => (i === 0 && r === best ? 'grand_marshal' : r === first && i === (r === best ? 1 : 0) ? 'igris' : r.race ? 'marshal'
       : r.records >= elite_knight_from ? (i === 0 ? 'general' : 'elite_knight')
         : r.records >= knight_from ? 'knight' : r.records >= elite_from ? 'elite' : 'normal');
     return won.flatMap((r) => Array.from({length: r.records}, (_, i) => ({
@@ -357,8 +358,15 @@ dash.calc('shadows', {
 dash.calc('shadow_kinds', {
   inputs: ['shadows'],
   title: 'Shadows of each grade',
-  description: 'How many shadows of each grade stand in your army.',
-  fn: (shadows) => ['normal', 'elite', 'knight', 'elite_knight', 'general', 'marshal', 'grand_marshal'].map((kind) => ({kind, shadows: shadows.filter((s) => s.kind === kind).length}))
+  description: 'How many shadows of each grade stand in your army. Igris is counted on his own.',
+  fn: (shadows) => ['normal', 'elite', 'knight', 'elite_knight', 'general', 'marshal', 'grand_marshal', 'igris'].map((kind) => ({kind, shadows: shadows.filter((s) => s.kind === kind).length}))
+});
+
+dash.calc('igris', {
+  inputs: ['shadows'],
+  title: 'Igris',
+  description: 'The first knight of your army, and the run he rose from.',
+  fn: (shadows) => shadows.filter((s) => s.kind === 'igris').map((s) => ({run_id: s.run_id, name: s.name, day: s.day}))
 });
 
 dash.calc('newest_shadows', {

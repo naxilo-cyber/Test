@@ -337,7 +337,7 @@ dash.draw('saga', (list) => {
 
 // The pictures in shadows/ share one size, counted in these units. The feet stand in the middle, at "foot" (see art/make.py).
 const PICTURE = {w: 460, h: 858, foot: 852, tall: 826};
-const LEADS = ['normal', 'elite', 'knight', 'elite_knight', 'marshal', 'general', 'grand_marshal']; // who stands in front of whom in the same row
+const LEADS = ['normal', 'elite', 'knight', 'elite_knight', 'marshal', 'general', 'grand_marshal', 'igris']; // who stands in front of whom in the same row
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const rise = (el) => {
   el.classList.remove('is-waiting', 'is-rising');
@@ -437,7 +437,8 @@ dash.draw('army', {
       const m = d3.least(men, far);
       if (far(m) > 30 || (tap && m.run_id === lit)) { made.off(); return; }
       if (m.run_id !== lit) light(m.run_id);
-      tipAt(el, made.tip, m.x, m.foot - tall * .85, [['b', FMT.int(m.records) + (m.records === 1 ? ' shadow' : ' shadows')], ['t', m.name], ['', FMT.km2(m.km) + ' km, ' + date(m.day)]]);
+      tipAt(el, made.tip, m.x, m.foot - tall * .85, [['b', FMT.int(m.records) + (m.records === 1 ? ' shadow' : ' shadows')], ['t', m.name], ['', FMT.km2(m.km) + ' km, ' + date(m.day)],
+        ...(men.some((o) => o.run_id === m.run_id && o.kind === 'igris') ? [['', 'Igris rose from this run']] : [])]);
     };
     made.watch?.();
   }

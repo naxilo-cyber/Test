@@ -597,6 +597,28 @@ const SCENARIOS = {
     assert.equal(syncs(), before + 1);
   },
 
+  async 'Igris is the first knight, and stands second when his run is also the best'(s) {
+    const kinds = () => s.page.evaluate(() => dash.data('shadows').data.map((m) => m.kind));
+    s.strava.data.activities = [run(18000000009, {pr_count: 2})];
+    await s.connect();
+    await s.settled();
+    await s.page.click('[data-tab=army]');
+    assert.match(await s.says('.sl-kinds li:last-child'), /^Igris\s+Rises with your first run of 3 records$/);
+    s.strava.data.activities = [run(18000000009, {pr_count: 6})];
+    await s.page.click('#open-settings');
+    await s.page.click('#reread');
+    await s.page.waitForTimeout(120);
+    await s.settled();
+    await s.until(() => dash.data('shadows').data?.length === 6);
+    assert.deepEqual(await kinds(), ['grand_marshal', 'igris', ...Array(4).fill('elite_knight')]);
+    await s.page.click('[data-tab=army]');
+    await s.page.waitForTimeout(2000);
+    await s.page.evaluate(() => document.querySelector('.sl-army').scrollIntoView({block: 'center'}));
+    const [x, y] = await s.page.evaluate(() => { const r = document.querySelector('.sl-army .man[href*=igris]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await s.page.touchscreen.tap(x, y);
+    assert.match(await s.says('.sl-army .sl-tip'), /^6 shadows Lunch Run .* Igris rose from this run$/);
+  },
+
   async 'the job changes at level 40 and at level 100'(s) {
     let first = true;
     for (const [km, job] of [[380, 'Assassin'], [400, 'Necromancer'], [980, 'Necromancer'], [1000, 'Shadow Monarch']]) {
@@ -639,20 +661,20 @@ const SCENARIOS = {
     await s.until(() => document.querySelector('.sl-army.is-rising'));
     assert.match(await s.says('#shadow-army'), /^SHADOW ARMY An army of 20, one shadow for every personal record Strava counted\. Newest: 2 from Lunch Run on 30 Dec 2026/i);
     assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.sl-kinds li')].map((li) => li.innerText.replace(/\s+/g, ' ').trim())),
-      ['Normal 1 Runs with 1 record', 'Elite 2 Runs with 2 records', 'Knight 4 Runs with 3 or 4 records', 'Elite Knight 5 Runs with 5 records or more', 'General 1 One leads each group of Elite Knights',
-        'Marshal 6 Every record won in a race', 'Grand Marshal 1 Leads the run with the most records']);
+      ['Normal 1 Runs with 1 record', 'Elite 2 Runs with 2 records', 'Knight 3 Runs with 3 or 4 records', 'Elite Knight 5 Runs with 5 records or more', 'General 1 One leads each group of Elite Knights',
+        'Marshal 6 Every record won in a race', 'Grand Marshal 1 Leads the run with the most records', 'Igris Your first knight, risen on 1 Jun 2025']);
     const drawn = (cls) => s.page.evaluate((q) => {
       const kinds = {};
       document.querySelectorAll('.sl-army ' + q).forEach((el) => { const k = /shadows\/(.*)\.webp/.exec(el.getAttribute('href'))[1]; kinds[k] = (kinds[k] || 0) + 1; });
       return kinds;
     }, cls);
-    assert.deepEqual(await drawn('.man'), {normal: 1, elite: 2, knight: 4, elite_knight: 5, general: 1, marshal: 6, grand_marshal: 1});
-    assert.deepEqual(await drawn('.dark'), {'normal-back': 1, 'elite-back': 2, 'knight-back': 4, 'elite_knight-back': 5, 'general-back': 1, 'marshal-back': 6, 'grand_marshal-back': 1});
+    assert.deepEqual(await drawn('.man'), {normal: 1, elite: 2, knight: 3, elite_knight: 5, general: 1, marshal: 6, grand_marshal: 1, igris: 1});
+    assert.deepEqual(await drawn('.dark'), {'normal-back': 1, 'elite-back': 2, 'knight-back': 3, 'elite_knight-back': 5, 'general-back': 1, 'marshal-back': 6, 'grand_marshal-back': 1, 'igris-back': 1});
     assert.deepEqual(await drawn('.is-new .man'), {elite: 2});
     assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.sl-army text')].map((t) => t.textContent)), ['20255', '202615']);
     // Every picture they are made of can be read.
     const files = await s.page.evaluate(() => [...new Set([...document.querySelectorAll('.sl-army image, .sl-kinds img')].map((el) => el.getAttribute('href') || el.getAttribute('src')))]);
-    assert.equal(files.length, 14);
+    assert.equal(files.length, 16);
     for (const file of files) assert.deepEqual(await s.page.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); return [i.naturalWidth, i.naturalHeight]; }, file), [153, 286], file);
   },
 
