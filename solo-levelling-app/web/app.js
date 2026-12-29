@@ -48,7 +48,7 @@
 
   /* ---------- Syncing ---------- */
 
-  let saved = store.get('data'), run = 0, syncing = false, progress = null, problem = null, timer = null;
+  let saved = strava.saved(), run = 0, syncing = false, progress = null, problem = null, timer = null;
 
   const effortTable = (rows, times, checking) => {
     const data = strava.effortRows(rows, times);
@@ -75,7 +75,7 @@
   };
 
   const head = () => {
-    $('state').textContent = progress?.step === 'times' ? `Checking best times, ${progress.done} of ${progress.total}`
+    $('state').textContent = progress?.step === 'times' ? 'Checking best times' + (progress.done < progress.total ? `, ${progress.done} of ${progress.total}` : '')
       : syncing ? 'Reading your activities' : saved ? 'Synced ' + ago(saved.at) : 'Not synced yet';
     $('refresh').classList.toggle('is-busy', syncing);
     $('refresh').setAttribute('aria-disabled', syncing);
@@ -114,8 +114,8 @@
       if (!still()) return;
       saved = data;
       const left = strava.timesLeft(data.rows);
-      dash.set(tables(data, store.get('times') || {}, left > 0));
-      let shown = podium(strava.effortRows(data.rows, store.get('times') || {}));
+      dash.set(tables(data, strava.times(), left > 0));
+      let shown = podium(strava.effortRows(data.rows, strava.times()));
       const got = await strava.bestTimes(data.rows, (p) => {
         progress = p;
         head();
@@ -143,6 +143,7 @@
   const fresh = () => saved && Date.now() - saved.at < FRESH;
   phone.on.resume = () => {
     if (view !== 'home') return;
+    if (saved && !(saved = strava.saved())) dash.set(every('loading'));
     if (newDay()) dash.again();
     head();
     if (!fresh()) sync();
@@ -268,9 +269,9 @@
     try {
       await strava.finish(link);
       store.remove('draft');
-      saved = store.get('data');
+      saved = strava.saved();
       problem = null;
-      dash.set(saved ? tables(saved, store.get('times') || {}, false) : every('loading'));
+      dash.set(saved ? tables(saved, strava.times(), false) : every('loading'));
       show('home');
       sync();
     } catch (e) {
@@ -321,7 +322,7 @@
     b.textContent = 'Disconnecting';
     run++;
     clearTimeout(timer);
-    await strava.leave();
+    const ended = await strava.leave();
     store.remove('draft');
     saved = problem = progress = null;
     syncing = false;
@@ -329,7 +330,8 @@
     b.textContent = 'Delete and disconnect';
     $('times-note').hidden = true;
     openTab('status');
-    openSetup('Disconnected. Nothing of yours is left on this phone.');
+    openSetup('Disconnected. Nothing of yours is left on this phone.'
+      + (ended ? '' : ' Strava did not answer, so also remove Solo Levelling under My Apps in Strava’s own settings.'));
   });
   $('home-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -347,7 +349,7 @@
   const link = phone.link();
   if (link) finish(link);
   else if (strava.connected()) {
-    dash.set(saved ? tables(saved, store.get('times') || {}, false) : every('loading'));
+    dash.set(saved ? tables(saved, strava.times(), false) : every('loading'));
     show('home');
     head();
     if (!fresh()) sync();

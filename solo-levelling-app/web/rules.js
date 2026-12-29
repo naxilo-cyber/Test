@@ -139,6 +139,18 @@ dash.calc('quest', {
   }
 });
 
+dash.calc('devices', {
+  inputs: ['activities'],
+  title: 'What recorded your activities',
+  description: 'Every watch, phone or app that Strava names, the most used first.',
+  fn: (activities) => {
+    const uses = new Map();
+    activities.forEach((a) => a.device && uses.set(a.device, (uses.get(a.device) || 0) + 1));
+    const names = [...uses].sort((a, b) => b[1] - a[1]).map(([name]) => name), last = names.pop();
+    return last ? [{names: names.length ? names.join(', ') + ' and ' + last : last}] : [];
+  }
+});
+
 dash.calc('streak', {
   inputs: ['activities'],
   title: 'Weekly streak',

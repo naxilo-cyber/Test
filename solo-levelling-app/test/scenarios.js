@@ -423,7 +423,7 @@ const SCENARIOS = {
     await s.until(() => !document.getElementById('home').hidden);
     await s.settled();
     const data = await s.held('data');
-    assert.deepEqual([data.athlete, data.first_name, data.rows.length], [2, 'Jin', 12]);
+    assert.deepEqual([data.athlete, data.first_name, data.rows.length], ['2', 'Jin', 12]);
     assert.ok(Object.keys(await s.held('times')).length <= 12);
   },
 
@@ -440,11 +440,83 @@ const SCENARIOS = {
     assert.match(await s.says('#setup-notice'), /Nothing of yours is left/);
     assert.equal(await s.page.evaluate(() => Object.keys(localStorage).length), 0);
     assert.equal(await s.page.inputValue('#client-secret'), '');
-    assert.ok(s.strava.log.includes('POST /oauth/deauthorize'));
+    assert.ok(s.strava.log.includes('POST /oauth/revoke'));
+    assert.equal(s.strava.refresh, null);
     // And back again, without any of the first sign-in showing through.
     await s.connect();
     await s.settled();
     assert.equal(await s.says('#state'), 'Synced just now');
+  },
+
+  async 'disconnecting without a connection says what is left to do'(s) {
+    await s.connect();
+    await s.settled();
+    s.strava.broken = 'offline';
+    await s.page.click('#open-settings');
+    await s.page.click('#leave');
+    await s.page.click('#leave-yes');
+    await s.until(() => !document.getElementById('setup').hidden);
+    assert.match(await s.says('#setup-notice'), /^Disconnected. Nothing of yours is left on this phone. Strava did not answer, so also remove Solo Levelling under My Apps/);
+    assert.equal(await s.page.evaluate(() => Object.keys(localStorage).length), 0);
+  },
+
+  async 'nothing from Strava is kept longer than a week'(s) {
+    const back = async (days) => { s.strava.used = [0, 0]; await s.skip(days * DAY); await s.page.evaluate(() => window.native.resume()); await s.settled(); };
+    await s.connect();
+    await s.settled();
+    const runs = Object.keys(await s.held('times')).length, first = details(s);
+    // Opened every day: each run is read again before its week is over, and never all of them at once.
+    for (let day = 1; day <= 12; day++) {
+      const before = details(s);
+      await back(1);
+      const now = await s.page.evaluate(() => Date.now()), kept = [...Object.values(await s.held('times')), ...Object.values(await s.held('shoes'))];
+      assert.equal(kept.length, runs + 2);
+      assert.ok(Math.max(...kept.map((k) => now - k.at)) < 6.5 * DAY, 'day ' + day);
+      assert.ok(details(s) - before < runs * .75, 'day ' + day);
+      assert.equal(await s.says('#state'), 'Synced just now');
+    }
+    assert.ok(details(s) >= first * 3);
+    // Left alone for eight days and then opened without a connection.
+    s.strava.broken = 'offline';
+    await back(8);
+    assert.equal(await notice(s), 'No connection to Strava. Try again');
+    assert.equal(await s.says('.sl-level > span'), '—');
+    for (const name of ['data', 'times', 'shoes']) assert.equal(await s.held(name), null, name);
+    s.strava.broken = null;
+    await s.page.click('#notice-button');
+    await s.settled();
+    assert.equal(await s.says('#state'), 'Synced just now');
+    assert.equal(Object.keys(await s.held('times')).length, runs);
+    // The same when Android has closed the app in the meantime.
+    s.strava.broken = 'offline';
+    await s.skip(8 * DAY);
+    await s.start();
+    await s.settled();
+    for (const name of ['data', 'times', 'shoes']) assert.equal(await s.held(name), null, name);
+    assert.equal(await s.view(), 'home');
+  },
+
+  async 'a run that fails while it is read again keeps its best times'(s) {
+    await s.connect();
+    await s.settled();
+    const answer = s.strava.answer.bind(s.strava), before = await s.held('times');
+    s.strava.answer = (method, url, ...rest) => (/activities\/\d+$/.test(url) ? {status: 500, headers: {}, body: ''} : answer(method, url, ...rest));
+    await s.skip(3 * DAY);
+    await s.page.evaluate(() => window.native.resume());
+    await s.settled();
+    assert.deepEqual(await s.held('times'), before);
+  },
+
+  async 'ids too long for a number stay exact'(s) {
+    const long = '9223372036854775807', a = s.strava.data.activities[0];
+    s.strava.data.efforts[long] = s.strava.data.efforts[a.id];
+    Object.assign(a, {id: Number(long), id_str: long});
+    await s.connect();
+    await s.settled();
+    assert.ok(s.strava.log.includes('GET /api/v3/activities/' + long));
+    await s.page.click('[data-tab=gates]');
+    await s.page.click('.sl-log tbody a');
+    assert.equal((await opens(s)).url, 'https://www.strava.com/activities/' + long);
   },
 
   async 'reading everything again'(s) {
@@ -516,6 +588,7 @@ const SCENARIOS = {
     await s.page.click('.sl-log a.run');
     const newest = s.strava.data.activities[0].id;
     assert.deepEqual(await opens(s), {url: 'https://www.strava.com/activities/' + newest, inBrowser: false});
+    assert.equal(await s.says('[data-show=devices]'), 'Recorded with Garmin Forerunner 265 and Strava App.');
     assert.equal(await s.view(), 'home');
     await s.page.selectOption('[data-sort]', 'km');
     const longest = Math.max(...s.strava.data.activities.map((a) => a.distance));

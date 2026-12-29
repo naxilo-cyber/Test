@@ -284,7 +284,8 @@
         <section class="sl-win sl-c12" id="dungeon-log">
           <h2 class="sl-tab">Dungeon log</h2>
           <p class="sl-lead">Every run is a gate. The further you go, the higher its rank.</p>
-          <p class="sl-fine">Tap a name to open the run on Strava.</p>
+          <p class="sl-fine"><b>View on Strava:</b> tap a name.</p>
+          <p class="sl-fine" data-show="devices" hidden>Recorded with <span data-v="devices.names">—</span>.</p>
           <div class="sl-tools">
             <div class="sl-chips" role="group" aria-label="Show gates of one rank">
               <button type="button" class="sl-chip" data-gate="" aria-pressed="true"><b>All</b><span data-v="status.runs:int">—</span></button>
@@ -357,6 +358,7 @@
         <p class="sl-tab"><span class="sl-bang" aria-hidden="true">!</span>Notification</p>
         <h1 class="sl-h1">Connect your Strava</h1>
         <p class="sl-sub">Your level, quests and ranks come from your own activities. They go straight from Strava to this phone and nowhere else. Strava asks for a key first, and you only make it once.</p>
+        <p class="sl-fine">The app reads your first name, activities and shoes, and keeps them for seven days at most. “Disconnect” in Settings deletes them at once.</p>
       </header>
       <div class="notice is-inline sl-c12" id="setup-notice" role="alert" hidden><p></p></div>
 
@@ -373,7 +375,7 @@
         </dl>
         <p class="sl-fine">The callback domain has to be exactly <b>localhost</b>. If Strava asks for an icon next, any picture will do.</p>
         <button type="button" class="sl-btn is-wide" id="open-key-page">Open Strava’s API page</button>
-        <p class="sl-fine">Do you already have an API application there? Use that one, and set its callback domain to <b>localhost</b>.</p>
+        <p class="sl-fine">Is there already an API application on that page? If nothing else uses it, set its callback domain to <b>localhost</b> and take that one.</p>
       </section>
 
       <section class="sl-win sl-c12">
@@ -448,6 +450,7 @@
         <h2 class="sl-tab">Strava</h2>
         <p class="sl-lead">Connected as <span data-v="profile.first_name">—</span>.</p>
         <p class="sl-fine" id="held"></p>
+        <p class="sl-fine">Strava lets an app keep them for seven days. If you stay away longer, the app deletes them and reads them again.</p>
         <button type="button" class="sl-btn is-wide" id="reread">Read everything again</button>
         <p class="sl-fine">Use this if a best time or a pair of shoes looks out of date.</p>
         <button type="button" class="sl-btn is-wide is-quiet" id="leave">Disconnect</button>
@@ -459,7 +462,7 @@
 
       <section class="sl-win sl-c12">
         <h2 class="sl-tab">About</h2>
-        <p class="sl-fine">Solo Levelling <span id="version"></span>. A private app, not made or approved by Strava or by the makers of the series. Activity data powered by Strava.</p>
+        <p class="sl-fine">Solo Levelling <span id="version"></span>. A private app, not made or approved by Strava or by the makers of the series. Powered by Strava.</p>
         <p class="sl-fine">Typefaces: Chakra Petch and Exo 2, under the SIL Open Font License. Charts: D3, under the ISC licence.</p>
       </section>
 

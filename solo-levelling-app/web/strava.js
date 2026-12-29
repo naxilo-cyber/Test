@@ -27,6 +27,9 @@ const strava = (() => {
     return {status: res.status, headers: res.headers || {}, json};
   };
 
+  // Ids may outgrow JavaScript's numbers, so Strava also sends them as text.
+  const idOf = (thing) => thing.id_str || String(thing.id);
+
   /* ---------- Signing in ---------- */
 
   const askUrl = (inBrowser) => {
@@ -75,8 +78,7 @@ const strava = (() => {
     const {athlete} = await exchange({grant_type: 'authorization_code', code: q.get('code')}, scope);
     store.remove('pending');
     // Another runner's account must not inherit the first one's history.
-    const saved = store.get('data');
-    if (saved && athlete && saved.athlete !== athlete.id) ['data', 'times', 'shoes'].forEach(store.remove);
+    if (athlete && saved()?.athlete !== idOf(athlete)) CACHE.forEach(store.remove);
   };
 
   let refreshing = null;
@@ -88,21 +90,42 @@ const strava = (() => {
     return (await refreshing).session.access;
   };
 
+  // Resolves to whether Strava has ended the sign-in on its side too. The phone forgets everything either way.
   const leave = async () => {
+    const key = store.get('key'), session = store.get('session');
+    let ended = !session;
     try {
-      const headers = {Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/x-www-form-urlencoded'};
-      const access = headers.Authorization.slice(7);
-      const old = await request({method: 'POST', url: SITE + '/oauth/deauthorize', headers, body: ''});
-      if (old.status === 404 || old.status === 410) await request({method: 'POST', url: SITE + '/oauth/revoke', headers, body: form({token: access})});
-    } catch { /* the phone forgets the sign-in either way */ }
-    ['session', 'pending', 'key', 'data', 'times', 'shoes', 'home'].forEach(store.remove);
+      const res = key && session && await request({
+        method: 'POST', url: SITE + '/oauth/revoke', body: form({token: session.refresh}),
+        headers: {Authorization: 'Basic ' + btoa(key.id + ':' + key.secret), 'Content-Type': 'application/x-www-form-urlencoded'}
+      });
+      ended ||= res.status === 200;
+    } catch { /* no connection */ }
+    [...CACHE, 'session', 'pending', 'key', 'home'].forEach(store.remove);
     home = HOMES[0];
+    return ended;
   };
+
+  /* ---------- What the phone may keep ---------- */
+
+  // Strava lets an app keep what it has read for seven days. Older data is deleted, even when no newer can be read.
+  const DAY = 864e5, WEEK = 7 * DAY, CACHE = ['data', 'times', 'shoes'];
+  const old = (thing) => !(Date.now() - thing.at < WEEK);
+  const saved = () => {
+    const data = store.get('data');
+    if (data && !old(data)) return data;
+    CACHE.forEach(store.remove);
+    return null;
+  };
+  const kept = (name) => Object.fromEntries(Object.entries(store.get(name) || {}).filter(([, thing]) => !old(thing)));
+  // What takes a request of its own is read again two to six days later. Chance spreads that out over the syncs.
+  const stamp = () => ({at: Date.now(), again: Date.now() + (2 + 4 * Math.random()) * DAY});
+  const due = (thing) => Date.now() >= thing.again;
 
   /* ---------- Asking for data ---------- */
 
   // Strava counts requests in quarters of an hour from the full hour, and in days that start at midnight UTC.
-  const QUARTER = 9e5, DAY = 864e5;
+  const QUARTER = 9e5;
   let left = 100, quarter = 0, spentDay = null;
   const now = (span) => Math.floor(Date.now() / span);
   const room = () => {
@@ -158,11 +181,11 @@ const strava = (() => {
   const row = (a) => {
     const onFoot = /Run|Walk|Hike/.test(a.sport_type || a.type || '');
     return {
-      id: String(a.id), name: a.name || 'Untitled', sport: a.sport_type || a.type, start: String(a.start_date_local).slice(0, 19),
+      id: idOf(a), name: a.name || 'Untitled', sport: a.sport_type || a.type, start: String(a.start_date_local).slice(0, 19),
       distance_m: a.distance ?? 0, moving_s: a.moving_time ?? null, elapsed_s: a.elapsed_time ?? null, speed_ms: a.average_speed ?? null,
       // Strava counts one foot, a runner counts both.
       cadence: a.average_cadence ? a.average_cadence * (onFoot ? 2 : 1) : null,
-      effort: a.suffer_score ?? null, records: a.pr_count ?? 0, race: a.workout_type === 1 || a.workout_type === 11, shoe_id: a.gear_id ?? null
+      effort: a.suffer_score ?? null, records: a.pr_count ?? 0, race: a.workout_type === 1 || a.workout_type === 11, shoe_id: a.gear_id ?? null, device: a.device_name || null
     };
   };
 
@@ -172,7 +195,7 @@ const strava = (() => {
     for (let n = 1; n <= MOST_PAGES; n += 2) {
       const pages = await Promise.all([page(n), page(n + 1)]);
       if (!pages.every(Array.isArray)) throw new Problem('strava');
-      pages.flat().forEach((a) => rows.set(String(a.id), row(a)));
+      pages.flat().forEach((a) => rows.set(idOf(a), row(a)));
       tell({step: 'activities', count: rows.size});
       if (pages.some((p) => !p.length)) return {rows: [...rows.values()], cut: false};
     }
@@ -181,13 +204,13 @@ const strava = (() => {
 
   const shoes = async (me) => {
     if (!Array.isArray(me.shoes)) return null;
-    // Brand and model sit behind one more request for each pair, so they are asked for once.
-    const known = store.get('shoes') || {};
+    // Brand and model sit behind one more request for each pair, so they are not asked for every time.
+    const known = kept('shoes');
     for (const s of me.shoes) {
-      if (known[s.id]) continue;
+      if (known[s.id] && !due(known[s.id])) continue;
       try {
         const full = await get('/gear/' + s.id);
-        known[s.id] = {brand: full.brand_name ?? null, model: full.model_name ?? null, nickname: full.nickname ?? null};
+        known[s.id] = {...stamp(), brand: full.brand_name ?? null, model: full.model_name ?? null, nickname: full.nickname ?? null};
       } catch (e) { if (e.kind === 'limit') break; }
     }
     store.set('shoes', known);
@@ -201,7 +224,7 @@ const strava = (() => {
   const sync = async (tell) => {
     tell({step: 'activities', count: 0});
     const me = await whoami(), {rows, cut} = await activities(tell);
-    const data = {at: Date.now(), athlete: me.id, first_name: me.firstname || 'Player', rows, cut, gear: await shoes(me)};
+    const data = {at: Date.now(), athlete: idOf(me), first_name: me.firstname || 'Player', rows, cut, gear: await shoes(me)};
     store.set('data', data);
     return data;
   };
@@ -211,9 +234,9 @@ const strava = (() => {
   const LENGTHS = [['mile', 1609.34], ['5k', 5000], ['10k', 10000], ['half', 21097.5]];
   const mark = (r) => [r.distance_m, r.elapsed_s, r.sport].join('|');
   const canHold = (r) => /Run/.test(r.sport) && r.distance_m >= 1600;
-  const unread = (rows, times) => rows.filter((r) => canHold(r) && times[r.id]?.mark !== mark(r));
+  const unread = (rows, times) => rows.filter((r) => canHold(r) && (times[r.id]?.mark !== mark(r) || old(times[r.id])));
 
-  // Strava lists best times only inside each run, so every run is opened once and remembered.
+  // Strava lists best times only inside each run, so every run is opened and what it holds is remembered for a while.
   // The likeliest runs go first: the fastest average at each distance.
   const inOrder = (rows) => {
     const lists = LENGTHS.map(([, m]) => rows.filter((r) => r.distance_m >= m * .995).sort((a, b) => b.speed_ms - a.speed_ms));
@@ -224,9 +247,11 @@ const strava = (() => {
   };
 
   const bestTimes = async (rows, tell, still) => {
-    const times = store.get('times') || {}, ids = new Set(rows.map((r) => r.id));
+    const times = kept('times'), ids = new Set(rows.map((r) => r.id));
     for (const id of Object.keys(times)) if (!ids.has(id)) delete times[id];
-    const total = rows.filter(canHold).length, todo = inOrder(unread(rows, times));
+    const total = rows.filter(canHold).length, first = unread(rows, times);
+    const again = rows.filter((r) => canHold(r) && !first.includes(r) && due(times[r.id]));
+    const todo = [...inOrder(first), ...again];
     let stop = null, read = 0;
     const work = async () => {
       while (todo.length && !stop && still()) {
@@ -240,31 +265,33 @@ const strava = (() => {
             const hit = LENGTHS.find(([, m]) => Math.abs(b.distance - m) < m * .002);
             if (hit && b.elapsed_time > 0) found[hit[0]] = b.elapsed_time;
           }
-          times[r.id] = {mark: mark(r), found};
+          times[r.id] = {...stamp(), mark: mark(r), found};
           if (++read % 8 === 0) store.set('times', times);
           if (still()) tell({step: 'times', times, done: total - unread(rows, times).length, total});
         } catch (e) {
           // One run that Strava cannot open is no reason to stop, a lost connection is.
-          if (e.kind === 'moved' || e.kind === 'strava') times[r.id] = {mark: mark(r), found: {}, failed: true};
+          if (e.kind === 'strava' && again.includes(r)) continue;
+          if (e.kind === 'moved' || e.kind === 'strava') times[r.id] = {at: Date.now(), mark: mark(r), found: {}, failed: true};
           else stop ??= e;
         }
       }
     };
-    if (todo.length) tell({step: 'times', times, done: total - todo.length, total});
+    if (todo.length) tell({step: 'times', times, done: total - first.length, total});
     await Promise.all(Array.from({length: AT_ONCE}, work));
     if (!still()) return null;
     // Runs that failed are tried again next time.
-    const kept = Object.fromEntries(Object.entries(times).filter(([, t]) => !t.failed));
-    store.set('times', kept);
-    return {times: kept, done: total - unread(rows, kept).length, total, stop};
+    const good = Object.fromEntries(Object.entries(times).filter(([, t]) => !t.failed));
+    store.set('times', good);
+    return {times: good, done: total - unread(rows, good).length, total, stop};
   };
 
   const effortRows = (rows, times) => rows.flatMap((r) => Object.entries(times[r.id]?.found || {})
     .map(([type, seconds]) => ({type, seconds, day: r.start.slice(0, 10), activity_id: r.id})));
 
   return {
-    SITE, Problem, askUrl, finish, leave, sync, bestTimes, effortRows,
-    timesLeft: (rows) => unread(rows, store.get('times') || {}).length,
+    SITE, Problem, askUrl, finish, leave, sync, bestTimes, effortRows, saved,
+    times: () => kept('times'),
+    timesLeft: (rows) => unread(rows, kept('times')).length,
     connected: () => !!store.get('session'),
     home: () => home,
     setHome(url) { home = url || HOMES[0]; if (url) store.set('home', url); else store.remove('home'); }

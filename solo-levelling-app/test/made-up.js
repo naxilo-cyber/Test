@@ -22,7 +22,7 @@ module.exports = (count = 110, now = new Date()) => {
       total_elevation_gain: Math.round(between(2, 30)), type: walk ? 'Walk' : 'Run', sport_type: walk ? 'Walk' : 'Run', workout_type: race ? 1 : long ? 2 : 0, id,
       start_date: new Date(+local - 18e6).toISOString().slice(0, 19) + 'Z', start_date_local: local.toISOString().slice(0, 19) + 'Z', timezone: '(GMT+05:00) Etc/GMT-5', utc_offset: 18000,
       achievement_count: 0, kudos_count: 3, comment_count: 0, athlete_count: 1, photo_count: 0, map: {id: 'a' + id, summary_polyline: '', resource_state: 2},
-      trainer: false, commute: false, manual: false, private: false, flagged: false, gear_id: shoe, average_speed: Math.round(metres / moving * 1000) / 1000, max_speed: 5.1,
+      id_str: String(id), device_name: walk ? 'Strava App' : 'Garmin Forerunner 265', trainer: false, commute: false, manual: false, private: false, flagged: false, gear_id: shoe, average_speed: Math.round(metres / moving * 1000) / 1000, max_speed: 5.1,
       average_cadence: walk ? 55 : Math.round(between(74, 86) * 10) / 10, has_heartrate: i % 5 !== 4, pr_count: 0, total_photo_count: 0, has_kudoed: false,
       ...(i % 5 !== 4 ? {average_heartrate: 152, max_heartrate: 178, suffer_score: Math.round(moving / 60 * between(.8, 2.2))} : {})
     });

@@ -41,7 +41,7 @@ class FakeStrava {
     const n = ++this.serial;
     Object.assign(this, {access: 'access' + n, refresh: 'refresh' + n});
     return json(200, {token_type: 'Bearer', expires_at: Math.floor((Date.now() + this.ahead) / 1000) + 21600, expires_in: 21600, refresh_token: this.refresh, access_token: this.access,
-      ...(first ? {athlete: {id: this.data.athlete.id, firstname: this.data.athlete.firstname}} : {})});
+      ...(first ? {athlete: {id: this.data.athlete.id, id_str: String(this.data.athlete.id), firstname: this.data.athlete.firstname}} : {})});
   }
 
   async answer(method, url, headers = {}, body = '') {
@@ -64,7 +64,13 @@ class FakeStrava {
       if (this.broken === 'revoked' || f.refresh_token !== this.refresh) return fault(400, 'Bad Request', 'RefreshToken', 'refresh_token', 'invalid');
       return this.tokens(false);
     }
-    if (at === 'https://www.strava.com/oauth/deauthorize' && method === 'POST') { this.access = this.refresh = null; return json(200, {access_token: 'x'}); }
+    if (at === 'https://www.strava.com/oauth/revoke' && method === 'POST') {
+      if (headers.Authorization !== 'Basic ' + btoa(this.key.id + ':' + this.key.secret)) return json(401, {message: 'Authorization Error', errors: []});
+      const token = new URLSearchParams(body).get('token');
+      if (!token) return json(400, {message: 'Bad Request', errors: []});
+      if ([this.access, this.refresh].includes(token)) this.access = this.refresh = null;
+      return {status: 200, headers: {}, body: ''};
+    }
 
     if (!url.startsWith(this.home + '/')) {
       if (u.hostname !== 'www.strava.com') return {status: 0, error: 'host'};
@@ -90,7 +96,7 @@ class FakeStrava {
     }
     let m;
     if ((m = /^\/activities\/(\d+)$/.exec(path))) {
-      const a = this.data.activities.find((k) => String(k.id) === m[1]);
+      const a = this.data.activities.find((k) => (k.id_str || String(k.id)) === m[1]);
       return a ? send({...a, resource_state: 3, calories: 300, best_efforts: this.data.efforts[m[1]] || []}) : json(404, {message: 'Record Not Found'}, counts);
     }
     if ((m = /^\/gear\/(\w+)$/.exec(path)) && this.data.gear[m[1]]) return send(this.data.gear[m[1]]);
