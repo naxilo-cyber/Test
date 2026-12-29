@@ -10,7 +10,7 @@ final class Pages {
 
     private static final String[][] TYPES = {
             {".html", "text/html"}, {".js", "text/javascript"}, {".css", "text/css"},
-            {".svg", "image/svg+xml"}, {".woff2", "font/woff2"}, {".txt", "text/plain"}
+            {".svg", "image/svg+xml"}, {".webp", "image/webp"}, {".woff2", "font/woff2"}, {".txt", "text/plain"}
     };
 
     private Pages() {}

@@ -154,6 +154,7 @@ public final class ShellTest {
         for (String name : names) same(name, Pages.file("https", Pages.HOST, "/" + name), "serves " + name);
         same("text/javascript", Pages.type("d3.min.js"), "type");
         same("font/woff2", Pages.type("fonts/exo-2-400.woff2"), "type");
+        same("image/webp", Pages.type("shadows/knight.webp"), "type");
         same("index.html", Pages.file("https", Pages.HOST, new URL(Pages.START).getPath()), "the start page");
         for (String no : new String[]{"/", "/../x.js", "/fonts/../app.js", "/a/b/c.js", "//app.js", "/app", "/app.exe", "/%2e%2e/app.js", null}) same(null, Pages.file("https", Pages.HOST, no), "refuses " + no);
         same(null, Pages.file("http", Pages.HOST, "/index.html"), "https only");

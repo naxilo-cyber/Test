@@ -201,9 +201,15 @@ html { font-size: 10px; }
 .sl-army > svg { position: relative; display: block; width: 100%; overflow: visible; }
 .sl-army text { font: 600 1.6rem var(--display); fill: var(--ink); } .sl-army text .n { font: 400 1.4rem var(--text); fill: #b3b0e0; }
 .sl-army .ground { stroke: #4a3fa0; stroke-width: 1; shape-rendering: crispEdges; }
-.sl-army .body { fill: #4b46b8; } .sl-army .eyes { fill: #e6e0ff; }
-.sl-army .is-new .body { fill: #9a86ff; } .sl-army .is-new .eyes { fill: #fff; }
-.sl-army .is-on .body { fill: #c9beff; } .sl-army .is-on .eyes { fill: #3a2f9e; }
+/* The newest shadows shine. A tap lights the shadows of one run and dims the rest. */
+.sl-army .is-new .man { filter: brightness(1.4); }
+.sl-army .has-on .man { opacity: .3; }
+.sl-army .has-on .is-on .man { opacity: 1; filter: brightness(1.45); }
+.sl-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14.4rem, 100%), 1fr)); gap: 14px 10px; margin-top: 20px; }
+.sl-kinds li { display: grid; grid-template-columns: 42px 1fr; gap: 9px; align-items: center; min-width: 0; }
+.sl-kinds img { display: block; width: 42px; height: auto; }
+.sl-kinds b { display: block; font: 600 1.6rem/1.25 var(--display); color: var(--ink); } .sl-kinds .n { font: 400 1.4rem/1 var(--text); color: #b3b0e0; }
+.sl-kinds .how { display: block; margin-top: 2px; font-size: 1.3rem; line-height: 1.35; color: #b3b0e0; text-wrap: balance; }
 .is-shadow .sl-tip { background: #1a1750; border-color: #8f7bff; color: #c5c1ee; }
 .sl-btn { flex: none; cursor: pointer; padding: 9px 20px 8px; border: 1px solid var(--edge); border-radius: 0; background: #0b2047; color: var(--ink);
   font: 600 1.5rem/1.3 var(--display); letter-spacing: .03em; box-shadow: inset 0 0 12px rgba(63, 143, 230, .22); min-height: 44px; }
@@ -351,6 +357,7 @@ html { font-size: 10px; }
 
 /* The dock */
 .dock { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: var(--bottom); background: #050b1b; border-top: 1px solid var(--hair); user-select: none; }
+.dock .visor { fill: currentColor; stroke-width: .6; }
 .dock button { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 60px; border: 0; background: none; color: #8aa5d0; font: 600 1.3rem/1.1 var(--display); letter-spacing: .02em; }
 .dock button[aria-current] { color: #fff; } .dock button[aria-current] svg { color: var(--accent); filter: drop-shadow(0 0 6px rgba(77, 166, 255, .8)); }
 .dock button[aria-current]::before { content: ''; position: absolute; top: -1px; left: 22%; right: 22%; height: 2px; background: var(--accent); box-shadow: 0 0 10px 1px rgba(77, 166, 255, .8); }
@@ -392,15 +399,13 @@ html { font-size: 10px; }
 @media (prefers-reduced-motion: no-preference) {
   .sl-gate img { animation: sl-turn 90s linear infinite; } .sl-gate img + img { animation-duration: 140s; animation-direction: reverse; }
   .sl-saga .is-next .gem::after { animation: sl-pulse 2.6s ease-in-out infinite; }
-  .sl-army.is-waiting .soldier { opacity: .6; transform: scaleY(.24); } .sl-army.is-waiting .eyes { opacity: 0; }
+  .sl-army.is-waiting .shadow { opacity: .5; transform: scaleY(.16); }
   .sl-gate::before { animation: sl-breathe 7s ease-in-out infinite; }
-  .sl-army.is-rising .soldier { animation: sl-rise .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 1ms); }
-  .sl-army.is-rising .eyes { animation: sl-wake .4s ease-out both; animation-delay: calc(var(--i) * 1ms + 260ms); }
+  .sl-army.is-rising .shadow { animation: sl-rise .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 1ms); }
   .sl-cells i b, .sl-meter i { transition: width .8s cubic-bezier(.2, .8, .2, 1); }
 }
 @media (prefers-reduced-motion: reduce) { .sl-arise { display: none; } }
 @keyframes sl-breathe { 50% { opacity: .72; } }
 @keyframes sl-turn { to { transform: rotate(360deg); } }
 @keyframes sl-pulse { 50% { box-shadow: 0 0 0 3px #08142c, 0 0 5px 1px rgba(96, 178, 255, .5); } }
-@keyframes sl-rise { from { opacity: .6; transform: scaleY(.24); } 50% { opacity: 1; } to { opacity: 1; transform: none; } }
-@keyframes sl-wake { from { opacity: 0; } }
+@keyframes sl-rise { from { opacity: .5; transform: scaleY(.16); } 50% { opacity: 1; } to { opacity: 1; transform: none; } }

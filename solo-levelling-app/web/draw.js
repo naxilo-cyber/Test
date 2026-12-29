@@ -335,9 +335,9 @@ dash.draw('saga', (list) => {
 
 /* ---------- Shadow army ---------- */
 
-const BODY = 'M8 1C5.300 1 4 3.100 4 5.600 4 7.300 4.600 8.500 5.300 9.300 2.700 10.300 1 12.700.8 16.500L.2 23.500 3 21.800 5.300 23.800 8 22 10.700 23.800 13 21.800 15.800 23.500 15.200 16.500C15 12.700 13.300 10.300 10.700 9.300 11.400 8.500 12 7.300 12 5.600 12 3.100 10.700 1 8 1Z';
-const HORNS = 'M4.700 4.200C3.200 3.400 2.300 1.900 2.400-.6 3.600.9 5 1.500 6.600 1.600ZM11.300 4.200C12.800 3.400 13.700 1.900 13.600-.6 12.400.9 11 1.500 9.400 1.600Z';
-const EYES = 'M4.900 4.900 7.500 6.300 5.700 7.200ZM11.100 4.900 8.500 6.300 10.300 7.200Z';
+// The pictures in shadows/ share one size, counted in these units. The feet stand in the middle, at "foot" (see art/make.py).
+const PICTURE = {w: 460, h: 858, foot: 852, tall: 826};
+const LEADS = ['soldier', 'knight', 'champion', 'commander']; // who stands in front of whom in the same row
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const rise = (el) => {
   el.classList.remove('is-waiting', 'is-rising');
@@ -347,16 +347,18 @@ const rise = (el) => {
 
 dash.draw('army', {
   mount(el) {
-    const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'One hooded shadow for every personal record, grouped by year').node();
+    const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'One shadow in armour for every personal record, grouped by year').node();
     const msg = el.appendChild(make('p', 'sl-msg')), tip = el.appendChild(make('div', 'sl-tip'));
     msg.hidden = tip.hidden = true;
     const made = {svg, msg, tip};
-    const at = (e) => { const b = el.getBoundingClientRect(); made.at?.(e.clientX - b.left, e.clientY - b.top); };
-    el.onpointermove = at;
-    el.onpointerdown = at;
+    const at = (e, tap) => { const b = el.getBoundingClientRect(); made.at?.(e.clientX - b.left, e.clientY - b.top, tap); };
+    // A mouse shows a run as it passes. A finger has to tap, because most of the time it only scrolls by.
+    el.onpointermove = (e) => { if (e.pointerType === 'mouse') at(e); };
+    el.onclick = (e) => { if (e.pointerType !== 'mouse') at(e, true); };
     el.onpointerleave = (e) => { if (e.pointerType === 'mouse') made.off?.(); };
     document.addEventListener('pointerdown', (e) => { if (!el.contains(e.target)) made.off?.(); });
-    // They rise once, the first time the window scrolls into view.
+    // They rise once, the first time the window scrolls into view. An army can be taller than the screen, so
+    // what counts is how far it has come up, not how much of it shows.
     let seen = null;
     if (!calm.matches && 'IntersectionObserver' in window) {
       el.classList.add('is-waiting');
@@ -364,62 +366,78 @@ dash.draw('army', {
         if (!got.some((g) => g.isIntersecting) || !svg.firstChild) return;
         seen.disconnect();
         rise(el);
-      }, {threshold: .25});
+      }, {rootMargin: '0px 0px -15% 0px'});
       made.watch = () => { if (el.classList.contains('is-waiting')) { seen.unobserve(el); seen.observe(el); } };
     }
     return made;
   },
   update(el, made) {
-    const got = dash.data('runs'), years = dash.data('army');
-    const runs = got.status === 'ok' ? got.data.filter((r) => r.records > 0) : [];
+    const got = dash.data('shadows'), all = got.status === 'ok' ? got.data : [];
     el.classList.toggle('is-loading', got.status === 'loading');
-    made.svg.replaceChildren();
-    made.tip.hidden = true;
+    made.off?.();
     made.at = made.off = null;
-    made.msg.hidden = got.status === 'loading' || runs.length > 0;
+    made.svg.replaceChildren();
+    made.msg.hidden = got.status === 'loading' || all.length > 0;
     made.msg.textContent = say(el, got.status, 'No personal records yet.');
-    if (!runs.length || years.status !== 'ok') return;
+    if (!all.length) return;
 
-    const W = el.clientWidth, head = em(28), between = 28, label = em(66), newest = runs[runs.length - 1];
-    const groups = years.data.map((y) => ({...y, men: runs.filter((r) => r.day.startsWith(y.year)).flatMap((r) => Array(r.records).fill(r))}));
-    // Years stand side by side when there is room for shadows at least 21 px wide, else one under another.
-    const across = (deep, size) => d3.sum(groups, (g) => Math.max(label, Math.ceil(g.men.length / deep) * size)) + between * (groups.length - 1);
-    let deep = 3, cw = 0;
-    for (; deep <= 8; deep++) {
-      cw = 28;
-      while (cw >= 21 && across(deep, cw) > W) cw -= .25;
-      if (cw >= 21) break;
+    const W = el.clientWidth, head = em(28), between = 28, label = em(66), newest = all[all.length - 1].run_id;
+    const groups = d3.groups(all, (s) => s.year).map(([year, men]) => ({year, men}));
+    // Years stand side by side when there is room for shadows at least 24 px wide, no more than four deep. Else one under another.
+    const abreast = (g, deep, size) => Math.max(Math.ceil(g.men.length / deep), Math.min(g.men.length, Math.floor(label / size)));
+    const across = (deep, size) => d3.sum(groups, (g) => Math.max(label, abreast(g, deep, size) * size)) + between * (groups.length - 1);
+    let deep = 1, cw = 0;
+    for (; deep <= 4; deep++) {
+      cw = 34;
+      while (cw >= 24 && across(deep, cw) > W) cw -= .25;
+      if (cw >= 24) break;
     }
-    const inRow = deep <= 8, perLine = Math.max(1, Math.floor(W / 19.5));
+    const inRow = deep <= 4, perLine = Math.max(1, Math.floor(W / 25));
     if (!inRow) cw = W / perLine;
-    const scale = cw / 17, ch = 28 * scale;
-    let x = 0, y = 0, order = 0;
-    const men = [];
+    const k = cw / 300, tall = PICTURE.tall * k, step = cw * 1.5;
     for (const g of groups) {
-      const cols = inRow ? Math.ceil(g.men.length / deep) : perLine, rows = inRow ? deep : Math.ceil(g.men.length / cols);
-      g.x = x; g.y = y; g.w = inRow ? Math.max(cols * cw, label) : W; g.bottom = y + head + rows * ch;
-      g.men.forEach((run, i) => {
-        const col = inRow ? Math.floor(i / rows) : i % cols, row = inRow ? i % rows : Math.floor(i / cols);
-        men.push({run, x: x + col * cw, y: y + head + row * ch, i: order++, near: rows > 1 ? row / (rows - 1) : 1});
-      });
-      if (inRow) x += g.w + between; else y = g.bottom + 16;
+      g.cols = inRow ? abreast(g, deep, cw) : perLine;
+      g.rows = Math.ceil(g.men.length / g.cols);
     }
-    const H = d3.max(groups, (g) => g.bottom) + 4, svg = d3.select(made.svg).attr('viewBox', null).attr('height', H);
-    const heads = svg.selectAll('.year').data(groups).join('text').attr('x', (g) => g.x).attr('y', (g) => g.y + em(14));
+    const most = d3.max(groups, (g) => g.rows), men = [];
+    let x = 0, y = 0;
+    for (const g of groups) {
+      g.x = x; g.w = inRow ? Math.max(g.cols * cw, label) : W;
+      g.ground = inRow ? tall + (most - 1) * step : y + head + tall + (g.rows - 1) * step;
+      g.label = inRow ? g.ground + em(23) : y + em(14);
+      // The front row is always full. Places left over are in the row at the back.
+      const free = g.cols * g.rows - g.men.length;
+      g.men.forEach((man, i) => {
+        const place = i < g.cols - free ? i : i + free, back = g.rows - 1 - Math.floor(place / g.cols);
+        men.push({...man, x: x + (place % g.cols + .5) * cw, foot: g.ground - back * step, back, i: men.length});
+      });
+      if (inRow) x += g.w + between; else y = g.ground + 18;
+    }
+
+    const svg = d3.select(made.svg).attr('height', d3.max(groups, (g) => Math.max(g.ground, g.label)) + 6);
+    const heads = svg.selectAll('.year').data(groups).join('text').attr('x', (g) => g.x).attr('y', (g) => g.label);
     heads.append('tspan').text((g) => g.year);
-    heads.append('tspan').attr('class', 'n').attr('dx', 6).text((g) => FMT.int(g.records));
-    svg.selectAll('.ground').data(groups).join('line').attr('class', 'ground').attr('x1', (g) => g.x).attr('x2', (g) => g.x + g.w).attr('y1', (g) => g.bottom + 1).attr('y2', (g) => g.bottom + 1);
+    heads.append('tspan').attr('class', 'n').attr('dx', 6).text((g) => FMT.int(g.men.length));
+    svg.selectAll('.ground').data(groups).join('line').attr('class', 'ground').attr('x1', (g) => g.x).attr('x2', (g) => g.x + g.w).attr('y1', (g) => g.ground + 1).attr('y2', (g) => g.ground + 1);
+    // From the back row to the front, each on its own dark outline, so that nobody shines through the one in front.
     const spread = Math.min(12, 1600 / men.length);
-    const one = svg.selectAll('.at').data(men).join('g').attr('class', 'at').attr('transform', (d) => `translate(${d.x},${d.y}) scale(${scale})`)
-      .attr('opacity', (d) => (d.run === newest ? 1 : .62 + .38 * d.near)).append('g').attr('class', (d) => 'soldier' + (d.run === newest ? ' is-new' : '')).style('--i', (d) => Math.round(d.i * spread)).style('transform-origin', '8px 24px');
-    one.append('path').attr('class', 'body').attr('d', (d) => (d.run.race ? BODY + HORNS : BODY));
-    one.append('path').attr('class', 'eyes').attr('d', EYES);
-    made.off = () => { one.classed('is-on', false); made.tip.hidden = true; };
-    made.at = (px, py) => {
-      const far = (k) => Math.hypot(k.x + 8 * scale - px, k.y + 13 * scale - py), d = d3.least(men, far);
-      if (!d || far(d) > 36) { made.off(); return; }
-      one.classed('is-on', (k) => k.run === d.run);
-      tipAt(el, made.tip, d.x + 8 * scale, d.y, [['b', FMT.int(d.run.records) + (d.run.records === 1 ? ' shadow' : ' shadows')], ['t', d.run.name], ['', FMT.km2(d.run.km) + ' km, ' + date(d.run.day)]]);
+    const one = svg.selectAll('.at').data(d3.sort(men, (m) => -m.back, (m) => LEADS.indexOf(m.kind))).join('g').attr('class', 'at').attr('transform', (m) => `translate(${m.x},${m.foot})`)
+      .append('g').attr('class', (m) => 'shadow' + (m.run_id === newest ? ' is-new' : '')).style('--i', (m) => Math.round(m.i * spread));
+    const picture = (cls, end) => one.append('image').attr('class', cls).attr('href', (m) => `shadows/${m.kind}${end}.webp`)
+      .attr('x', -PICTURE.w / 2 * k).attr('y', -PICTURE.foot * k).attr('width', PICTURE.w * k).attr('height', PICTURE.h * k);
+    picture('dark', '-back');
+    picture('man', '').attr('opacity', (m) => (m.run_id === newest ? 1 : 1 / (1 + .16 * m.back)));
+
+    let lit = null;
+    const light = (id) => { lit = id; svg.classed('has-on', id != null); one.classed('is-on', (m) => m.run_id === id); };
+    made.off = () => { light(null); made.tip.hidden = true; };
+    made.at = (px, py, tap) => {
+      // What shows of a shadow: all of it in the front row, head and shoulders in the rows behind.
+      const far = (m) => { const top = m.foot - tall * .92; return Math.hypot(m.x - px, Math.max(top - py, py - (m.back ? top + step : m.foot), 0)); };
+      const m = d3.least(men, far);
+      if (far(m) > 30 || (tap && m.run_id === lit)) { made.off(); return; }
+      if (m.run_id !== lit) light(m.run_id);
+      tipAt(el, made.tip, m.x, m.foot - tall * .85, [['b', FMT.int(m.records) + (m.records === 1 ? ' shadow' : ' shadows')], ['t', m.name], ['', FMT.km2(m.km) + ' km, ' + date(m.day)]]);
     };
     made.watch?.();
   }

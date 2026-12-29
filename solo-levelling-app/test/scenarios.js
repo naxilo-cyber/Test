@@ -597,6 +597,123 @@ const SCENARIOS = {
     assert.equal(syncs(), before + 1);
   },
 
+  async 'every record raises a shadow of the right rank'(s) {
+    s.strava.data.activities = [
+      run(18000000009, {pr_count: 2}),
+      run(18000000008, {pr_count: 0, start_date_local: '2026-12-27T07:30:00Z'}),
+      run(18000000007, {pr_count: 6, start_date_local: '2026-12-20T07:30:00Z', name: 'Long Run', distance: 12400}),
+      run(18000000006, {pr_count: 7, start_date_local: '2026-11-01T07:30:00Z', name: 'City Race', workout_type: 1}),
+      run(18000000005, {pr_count: 4, start_date_local: '2025-06-01T07:30:00Z'}),
+      run(18000000004, {pr_count: 1, start_date_local: '2025-05-01T07:30:00Z', type: 'Walk', sport_type: 'Walk'})];
+    await s.connect();
+    await s.settled();
+    await s.page.click('[data-tab=army]');
+    await s.until(() => document.querySelector('.sl-army.is-rising'));
+    assert.match(await s.says('#shadow-army'), /^SHADOW ARMY An army of 20, one shadow for every personal record Strava counted\. Newest: 2 from Lunch Run on 30 Dec 2026/i);
+    assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.sl-kinds li')].map((li) => li.innerText.replace(/\s+/g, ' ').trim())),
+      ['Soldiers 3 Runs with fewer than 3 records', 'Knights 9 Runs with 3 records or more', 'Commanders 1 One leads each run with 5 or more', 'Champions 7 Every record won in a race']);
+    const drawn = (cls) => s.page.evaluate((q) => {
+      const kinds = {};
+      document.querySelectorAll('.sl-army ' + q).forEach((el) => { const k = /shadows\/(.*)\.webp/.exec(el.getAttribute('href'))[1]; kinds[k] = (kinds[k] || 0) + 1; });
+      return kinds;
+    }, cls);
+    assert.deepEqual(await drawn('.man'), {soldier: 3, knight: 9, commander: 1, champion: 7});
+    assert.deepEqual(await drawn('.dark'), {'soldier-back': 3, 'knight-back': 9, 'commander-back': 1, 'champion-back': 7});
+    assert.deepEqual(await drawn('.is-new .man'), {soldier: 2});
+    assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('.sl-army text')].map((t) => t.textContent)), ['20255', '202615']);
+    // Every picture they are made of can be read.
+    const files = await s.page.evaluate(() => [...new Set([...document.querySelectorAll('.sl-army image, .sl-kinds img')].map((el) => el.getAttribute('href') || el.getAttribute('src')))]);
+    assert.equal(files.length, 8);
+    for (const file of files) assert.deepEqual(await s.page.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); return [i.naturalWidth, i.naturalHeight]; }, file), [153, 286], file);
+  },
+
+  async 'a tap lights the shadows of one run, a scroll does not'(s) {
+    s.strava.data.activities = Array.from({length: 40}, (_, i) => run(18000000900 - i, {pr_count: 1 + i * 5 % 7, name: 'Run ' + i, start_date_local: new Date(NOW - i * 20 * DAY).toISOString().slice(0, 19) + 'Z'}));
+    await s.connect();
+    await s.settled();
+    await s.page.click('[data-tab=army]');
+    await s.until(() => document.querySelector('.sl-army.is-rising'));
+    await s.page.waitForTimeout(2500);
+    const lit = () => s.page.evaluate(() => ({on: [...document.querySelectorAll('.sl-army .is-on .man')].map((el) => /shadows\/(\w+)/.exec(el.getAttribute('href'))[1]).sort(), dim: !!document.querySelector('.sl-army .has-on')}));
+    const tip = () => s.says('.sl-army .sl-tip');
+    // The first commander in a back row that is on the screen: only head and shoulders show.
+    const head = await s.page.evaluate(() => {
+      const at = (el) => el.getBoundingClientRect();
+      const all = [...document.querySelectorAll('.sl-army .man')].filter((el) => at(el).top > 130 && at(el).bottom < innerHeight - 110 && +el.getAttribute('opacity') < 1);
+      const r = at(all.find((el) => /commander/.test(el.getAttribute('href'))));
+      return [r.left + r.width / 2, r.top + r.height * .3];
+    });
+    await s.page.touchscreen.tap(...head);
+    const [, many, name] = /^(\d) shadows (Run \d+) 5\.21 km, \d+ \w+ 202\d$/.exec(await tip());
+    assert.equal(s.strava.data.activities.find((a) => a.name === name).pr_count, +many);
+    assert.deepEqual(await lit(), {on: ['commander', ...Array(many - 1).fill('knight')], dim: true});
+    // The same tap again puts the light out, and so does one outside the army.
+    await s.page.touchscreen.tap(...head);
+    assert.deepEqual([await tip(), await lit()], [null, {on: [], dim: false}]);
+    await s.page.touchscreen.tap(...head);
+    assert.equal((await lit()).dim, true);
+    await s.page.touchscreen.tap(200, 40);
+    assert.deepEqual([await tip(), await lit()], [null, {on: [], dim: false}]);
+    const cdp = await s.page.context().newCDPSession(s.page), top = () => s.page.evaluate(() => document.getElementById('tab-army').scrollTop), was = await top();
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: head[0], y: 700}]});
+    for (let i = 1; i <= 12; i++) await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: head[0], y: 700 - 25 * i}]});
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    await s.page.waitForTimeout(400);
+    assert.ok(await top() > was + 100, 'scrolled');
+    assert.deepEqual([await tip(), await lit()], [null, {on: [], dim: false}]);
+  },
+
+  async 'the front row of the army is always full, however large it is'(s) {
+    const rows = () => s.page.evaluate(() => {
+      const years = new Map(), [W, box] = [document.querySelector('.sl-army').clientWidth, document.querySelector('.sl-army').getBoundingClientRect()];
+      const lines = [...document.querySelectorAll('.sl-army .ground')].map((l) => l.getBoundingClientRect());
+      for (const el of document.querySelectorAll('.sl-army .at')) {
+        const [x, y] = /translate\(([\d.]+),([\d.]+)\)/.exec(el.getAttribute('transform')).slice(1).map(Number);
+        // The year whose ground line is under this shadow.
+        const g = lines.findIndex((l) => x + box.left >= l.left - 1 && x + box.left <= l.right + 1 && y + box.top <= l.top + 1);
+        if (!years.has(g)) years.set(g, new Map());
+        years.get(g).set(y, (years.get(g).get(y) || 0) + 1);
+        if (x < 0 || x > W) throw new Error('outside: ' + x);
+      }
+      return [...years].map(([g, r]) => { const sorted = [...r].sort((a, b) => b[0] - a[0]); return {gap: Math.round(lines[g].top - box.top - sorted[0][0]), deep: sorted.map((q) => q[1])}; });
+    });
+    const day = (i, days) => new Date(NOW - i * days * DAY).toISOString().slice(0, 19) + 'Z';
+    const shapes = {few: Array.from({length: 3}, (_, i) => run(18000000900 - i, {pr_count: 2, start_date_local: day(i, 9)})),
+      years: Array.from({length: 60}, (_, i) => run(18000000900 - i, {pr_count: i % 6, start_date_local: day(i, 21)})),
+      huge: Array.from({length: 150}, (_, i) => run(18000000900 - i, {pr_count: 10, start_date_local: day(i, 2)}))};
+    let first = true;
+    for (const [shape, list] of Object.entries(shapes)) {
+      s.strava.data.activities = list;
+      if (first) { await s.connect(); first = false; } else { await s.page.click('#open-settings'); await s.page.click('#reread'); }
+      await s.page.waitForTimeout(120);
+      await s.settled();
+      await s.until((n) => dash.data('shadows').data?.length === n, list.reduce((t, a) => t + a.pr_count, 0));
+      for (const size of [{width: 427, height: 933}, {width: 933, height: 427}, {width: 320, height: 700}]) {
+        await s.page.setViewportSize(size);
+        await s.page.click('[data-tab=army]');
+        await s.page.waitForTimeout(150);
+        const drawn = await rows(), where = shape + ' at ' + size.width;
+        assert.equal(drawn.flatMap((y) => y.deep).reduce((a, b) => a + b), list.reduce((t, a) => t + a.pr_count, 0), where);
+        for (const {gap, deep} of drawn) {
+          assert.ok(Math.abs(gap) <= 2, where + ': stands on the ground, ' + gap);
+          assert.ok(deep.every((n, i) => (i < deep.length - 1 ? n === deep[0] : n <= deep[0])), where + ': ' + deep);
+        }
+        assert.deepEqual(await s.spills(), [], where);
+      }
+    }
+  },
+
+  async 'an army taller than the screen still rises'(s) {
+    s.strava.data.activities = Array.from({length: 150}, (_, i) => run(18000000900 - i, {pr_count: 14, start_date_local: new Date(NOW - i * 2 * DAY).toISOString().slice(0, 19) + 'Z'}));
+    await s.connect();
+    await s.settled();
+    await s.page.click('[data-tab=army]');
+    await s.page.evaluate(() => document.querySelector('.sl-army').scrollIntoView({block: 'start'}));
+    await s.until(() => { const el = document.querySelector('.sl-army'); return el.clientHeight > 5 * innerHeight && el.classList.contains('is-rising') && !el.classList.contains('is-waiting'); });
+    // The last ones have not long to wait.
+    assert.ok(await s.page.evaluate(() => Math.max(...[...document.querySelectorAll('.sl-army .shadow')].map((el) => +el.style.getPropertyValue('--i')))) <= 1700);
+  },
+
   async 'runs open in Strava, sorting and filtering work'(s) {
     await s.connect();
     await s.settled();

@@ -4,7 +4,7 @@ const {chromium} = require('playwright');
 const {FakeStrava} = require('./fake-strava.js');
 
 const WEB = path.join(__dirname, '../web'), ORIGIN = 'https://app.sololevelling.invalid/';
-const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2'};
+const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2'};
 // The Honor Magic 6 Pro is 1280 pixels wide. At its usual display size that is 427 wide on a page.
 const PHONE = {width: 427, height: 933};
 

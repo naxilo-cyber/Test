@@ -332,15 +332,30 @@ dash.calc('skills', {
   }
 });
 
-dash.calc('army', {
-  inputs: ['runs'],
-  title: 'Shadow army by year',
-  description: 'Personal records that Strava counted on your runs, by year. Each one is a shadow.',
-  fn: (runs) => {
-    const years = new Map();
-    for (const r of runs) if (r.records > 0) years.set(r.day.slice(0, 4), (years.get(r.day.slice(0, 4)) || 0) + r.records);
-    return [...years].map(([year, records]) => ({year, records}));
+dash.calc('shadow_ranks', {
+  inputs: [],
+  title: 'Ranks of shadows',
+  description: 'How many personal records a run needs before its shadows are knights, and before a commander leads them.',
+  fn: () => [{knights_from: 3, commander_from: 5}]
+});
+
+dash.calc('shadows', {
+  inputs: ['runs', 'shadow_ranks'],
+  title: 'Shadows, oldest first',
+  description: 'One shadow for each personal record that Strava counted. Every record won in a race is a champion. On other runs it depends on how many records the run brought.',
+  fn: (runs, [{knights_from, commander_from}]) => {
+    const kind = (r, i) => (r.race ? 'champion' : i === 0 && r.records >= commander_from ? 'commander' : r.records >= knights_from ? 'knight' : 'soldier');
+    return runs.filter((r) => r.records > 0).flatMap((r) => Array.from({length: r.records}, (_, i) => ({
+      kind: kind(r, i), year: r.day.slice(0, 4), run_id: r.id, name: r.name, day: r.day, km: r.km, records: r.records
+    })));
   }
+});
+
+dash.calc('shadow_kinds', {
+  inputs: ['shadows'],
+  title: 'Shadows of each kind',
+  description: 'How many soldiers, knights, commanders and champions stand in your army.',
+  fn: (shadows) => ['soldier', 'knight', 'commander', 'champion'].map((kind) => ({kind, shadows: shadows.filter((s) => s.kind === kind).length}))
 });
 
 dash.calc('newest_shadows', {
