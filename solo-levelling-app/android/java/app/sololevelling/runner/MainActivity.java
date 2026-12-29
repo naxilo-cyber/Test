@@ -6,7 +6,10 @@ import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewGroup.LayoutParams;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
@@ -17,6 +20,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
@@ -31,11 +35,16 @@ public final class MainActivity extends Activity {
     private static final long LONGEST_SPLASH_MS = 1500;
     // Larger text than this no longer fits beside the numbers.
     private static final float MOST_TEXT = 1.3f, LEAST_TEXT = 0.85f;
+    private static final long QUIET_MS = 5 * 60 * 1000;
+
+    // These outlive the screen, which starts anew after each crash of its page.
+    private static int crashes;
+    private static long lastCrash;
 
     private Bridge bridge;
     private WebView web;
     private Back back;
-    private boolean pageWantsBack, ready;
+    private boolean pageWantsBack, ready, shown, startAgain;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -47,9 +56,17 @@ public final class MainActivity extends Activity {
         if (!old) keepLink(getIntent());
         if (Build.VERSION.SDK_INT >= 33) back = new Back(this);
 
-        web = new WebView(this);
+        try {
+            web = new WebView(this);
+        } catch (RuntimeException e) {
+            // Android has none right now, for instance while it is being updated.
+            sorry();
+            return;
+        }
         web.setBackgroundColor(GROUND);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // The key is nothing for a password manager.
+        web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         settle(web.getSettings());
         web.setWebViewClient(new Client());
         web.addJavascriptInterface(bridge, "App");
@@ -133,6 +150,38 @@ public final class MainActivity extends Activity {
         });
     }
 
+    /** Without a web view that works, all there is to show is what helps. */
+    private void sorry() {
+        TextView words = new TextView(this);
+        words.setText("The app’s screens need Android’s web view, and that is not working on this phone right now.\n\n"
+                + "Update “Android System WebView” and Chrome in the Play Store, then open the app again. Everything saved is still here.");
+        words.setTextColor(0xFFEAF4FF);
+        words.setTextSize(17);
+        words.setLineSpacing(0, 1.25f);
+        words.setGravity(Gravity.CENTER);
+        int side = Math.round(28 * getResources().getDisplayMetrics().density);
+        words.setPadding(side, side, side, side);
+        words.setBackgroundColor(GROUND);
+        setContentView(words);
+        ready = true;
+    }
+
+    private void drop() {
+        WebView gone = web;
+        web = null;
+        if (gone == null) return;
+        ((ViewGroup) gone.getParent()).removeView(gone);
+        gone.destroy();
+    }
+
+    /** Whether the page has now crashed four times without five quiet minutes in between. */
+    private static boolean crashesOnAndOn() {
+        long now = SystemClock.elapsedRealtime();
+        crashes = now - lastCrash < QUIET_MS ? crashes + 1 : 1;
+        lastCrash = now;
+        return crashes > 3;
+    }
+
     /* ---------- Coming and going ---------- */
 
     private void keepLink(Intent intent) {
@@ -148,27 +197,36 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        shown = true;
+        if (startAgain) recreate();
+        startAgain = false;
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
-        web.onResume();
+        if (web != null) web.onResume();
         tell("resume()");
     }
 
     @Override
     protected void onPause() {
-        web.onPause();
+        if (web != null) web.onPause();
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        shown = false;
+        super.onStop();
     }
 
     @Override
     protected void onDestroy() {
         bridge.close();
-        WebView gone = web;
-        web = null;
-        if (gone != null) {
-            ((FrameLayout) gone.getParent()).removeView(gone);
-            gone.destroy();
-        }
+        drop();
         super.onDestroy();
     }
 
@@ -241,8 +299,12 @@ public final class MainActivity extends Activity {
 
         @Override
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-            // Android may end the page's process to free memory. Start the screen again from the saved data.
-            if (view == web) recreate();
+            if (view != web) return true;
+            drop();
+            if (detail.didCrash() && crashesOnAndOn()) sorry();
+            // Android also ends the page's process to free memory. The screen starts again from the saved data, but not before somebody looks.
+            else if (shown) recreate();
+            else startAgain = true;
             return true;
         }
     }

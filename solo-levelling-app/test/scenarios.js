@@ -65,6 +65,18 @@ const SCENARIOS = {
     assert.equal((await s.held('draft')).id, '123456');
   },
 
+  async 'the keyboard does not cover the field being filled in'(s) {
+    await s.page.focus('#client-secret');
+    await s.page.evaluate(() => document.querySelector('#setup .scroll').scrollTo(0, 1e5));
+    await s.page.setViewportSize({width: 427, height: 560});
+    await s.until(() => { const r = document.getElementById('client-secret').getBoundingClientRect(); return r.top > 60 && r.bottom < innerHeight; });
+  },
+
+  async 'no field makes the web view ask Google what it is for'(s) {
+    // It leaves forms alone that look like a search, and asks about all others.
+    assert.deepEqual(await s.page.evaluate(() => [...document.querySelectorAll('input, textarea')].filter((el) => new URL(el.form?.action || location).pathname !== '/search').map((el) => el.id)), []);
+  },
+
   async 'connecting asks for the right things, then fills every tab'(s) {
     s.strava.delay = 15;
     await s.page.fill('#client-id', s.strava.key.id);
@@ -148,7 +160,7 @@ const SCENARIOS = {
     await s.until(() => !document.getElementById('wait-notice').hidden);
     assert.match(await s.says('#wait-notice'), /holds no approval/);
     await s.page.fill('#return-address', '  ' + s.strava.approve(asked.url) + ' ');
-    await s.page.click('#finish-by-hand');
+    await s.page.press('#return-address', 'Enter');
     await s.until(() => !document.getElementById('home').hidden);
     await s.settled();
     assert.equal(await s.says('#state'), 'Synced just now');
@@ -287,7 +299,7 @@ const SCENARIOS = {
       await s.page.click(`[data-tab=${tab}]`);
       await s.page.waitForTimeout(40);
       assert.equal(await loading(s), 0, tab);
-      assert.match(await s.says('#tab-' + tab), /Strava did not answer|did not answer/, tab);
+      assert.match(await s.says('#tab-' + tab), /Your runs are not here yet|Nothing from Strava yet/, tab);
     }
     s.strava.answer = answer;
     await s.page.click('#notice-button');
@@ -438,6 +450,7 @@ const SCENARIOS = {
     await s.page.click('#leave-yes');
     await s.until(() => !document.getElementById('setup').hidden);
     assert.match(await s.says('#setup-notice'), /Nothing of yours is left/);
+    assert.equal(await s.page.locator('#setup-notice.is-good').count(), 1);
     assert.equal(await s.page.evaluate(() => Object.keys(localStorage).length), 0);
     assert.equal(await s.page.inputValue('#client-secret'), '');
     assert.ok(s.strava.log.includes('POST /oauth/revoke'));
@@ -457,6 +470,7 @@ const SCENARIOS = {
     await s.page.click('#leave-yes');
     await s.until(() => !document.getElementById('setup').hidden);
     assert.match(await s.says('#setup-notice'), /^Disconnected. Nothing of yours is left on this phone. Strava did not confirm it, so also remove Solo Levelling under My Apps/);
+    assert.equal(await s.page.locator('#setup-notice.is-good').count(), 0);
     assert.equal(await s.page.evaluate(() => Object.keys(localStorage).length), 0);
   },
 

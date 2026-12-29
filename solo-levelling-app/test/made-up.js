@@ -38,7 +38,7 @@ module.exports = (count = 110, now = new Date()) => {
   }
   const pair = (id, brand, model, km, nickname) => [id, {id, primary: false, name: brand + ' ' + model, nickname, resource_state: 3, retired: false, distance: km * 1000, converted_distance: km, brand_name: brand, model_name: model, description: ''}];
   const gear = Object.fromEntries([pair('g20000001', 'Brisk', 'Glide 4', 251.3, 'Blue pair'), pair('g20000002', 'Brisk', 'Tempo 2', 402.8, null)]);
-  const athlete = {id: 1, username: null, resource_state: 3, firstname: 'Sung', lastname: 'Tester', city: null, country: null, sex: null, premium: true, summit: true,
+  const athlete = {id: 1, username: null, resource_state: 3, firstname: 'Robin', lastname: 'Tester', city: null, country: null, sex: null, premium: true, summit: true,
     shoes: Object.values(gear).map(({brand_name, model_name, description, ...s}) => ({...s, resource_state: 2})), bikes: []};
   return {athlete, gear, activities, efforts};
 };

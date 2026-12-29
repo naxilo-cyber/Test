@@ -19,14 +19,14 @@ ANDROID=$LIBS/android-all-13.jar
 rm -rf $OUT/work && mkdir -p $OUT/work/{classes,dex,tests}
 
 # The parts that need no phone are tested right here.
-javac -nowarn -d $OUT/work/tests android/java/app/sololevelling/runner/{Http,Store,Pages}.java test/java/app/sololevelling/runner/ShellTest.java
+javac -encoding UTF-8 -nowarn -d $OUT/work/tests android/java/app/sololevelling/runner/{Http,Store,Pages}.java test/java/app/sololevelling/runner/ShellTest.java
 java -Djava.net.useSystemProxies=false -cp $OUT/work/tests app.sololevelling.runner.ShellTest web
 
 aapt2 compile --dir android/res -o $OUT/work/res.zip
 aapt2 link -I "$ANDROID" --manifest android/AndroidManifest.xml -A web --min-sdk-version $MIN_SDK --target-sdk-version $TARGET_SDK \
   -o $OUT/work/app.apk $OUT/work/res.zip
 # Java 8's own classes with Android's beside them: nothing newer than the oldest phone knows gets in.
-javac -nowarn --release 8 -Xlint:-options -cp "$ANDROID" -d $OUT/work/classes $(find android/java -name '*.java')
+javac -encoding UTF-8 -nowarn --release 8 -Xlint:-options -cp "$ANDROID" -d $OUT/work/classes $(find android/java -name '*.java')
 JDK=$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")
 java -cp "$LIBS/r8lib.jar" com.android.tools.r8.D8 --release --min-api $MIN_SDK --lib "$JDK" --lib "$ANDROID" --output $OUT/work/dex $(find $OUT/work/classes -name '*.class')
 (cd $OUT/work/dex && zip -q -X ../app.apk classes.dex)

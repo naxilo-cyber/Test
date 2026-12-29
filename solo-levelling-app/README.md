@@ -4,8 +4,9 @@ An Android app that turns a runner's own Strava history into a Solo Levelling-st
 stats, quests, shadow army and gates. It is a fan project with its own drawings. It is not connected with Strava or
 with the makers of the series.
 
-The app talks only to Strava, directly from the phone, with the runner's own free API key. The key, the sign-in and
-the activities stay in the app's private storage. Nothing goes to any other server.
+The app talks only to Strava, directly from the phone, with the runner's own API key, which Strava gives to its
+subscribers. The key, the sign-in and the activities stay in the app's private storage. Nothing goes to any other
+server.
 
 ## Build
 

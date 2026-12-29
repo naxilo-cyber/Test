@@ -26,9 +26,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** The `App` object in phone.js: everything the page can ask of the phone. Android calls it on a thread of its own. */
 public final class Bridge {
+    /** Strava's answer until the page asks for it. Kept for the whole app, because the screen may start anew in between. */
+    private static final AtomicReference<String> LINK = new AtomicReference<>();
+
     private final MainActivity screen;
     private final Store store;
     private final Http http = new Http(url -> (HttpURLConnection) url.openConnection());
@@ -39,7 +43,6 @@ public final class Bridge {
     volatile String insets = "[0,0,0,0]";
     /** The phone's text size, where 1 is normal. */
     volatile float text = 1;
-    private String link;
 
     Bridge(MainActivity screen) {
         this.screen = screen;
@@ -50,9 +53,8 @@ public final class Bridge {
         workers.shutdownNow();
     }
 
-    /** Keeps Strava's answer until the page asks for it. The page may not even be loaded yet. */
-    synchronized void arrived(String url) {
-        link = url;
+    void arrived(String url) {
+        LINK.set(url);
     }
 
     /* ---------- What the page calls ---------- */
@@ -92,10 +94,8 @@ public final class Bridge {
     }
 
     @JavascriptInterface
-    public synchronized String link() {
-        String one = link;
-        link = null;
-        return one;
+    public String link() {
+        return LINK.getAndSet(null);
     }
 
     /** Sends a request in the background, then tells the page to collect answer number `id`. */

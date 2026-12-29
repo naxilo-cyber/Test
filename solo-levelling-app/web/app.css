@@ -327,6 +327,10 @@ html { font-size: 10px; }
 .scroll, .tab { position: relative; flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
 .scroll::-webkit-scrollbar, .tab::-webkit-scrollbar { display: none; }
 .view > .scroll { padding-bottom: var(--bottom); } .view > .scroll:first-child { padding-top: var(--top); }
+/* Where no bar and no dock stand, scrolled text fades before it reaches the clock and the phone's own buttons. */
+#setup::before, #wait::before, #setup::after, #wait::after, #settings::after { content: ''; position: absolute; z-index: 3; left: 0; right: 0; pointer-events: none; }
+#setup::before, #wait::before { top: 0; height: calc(var(--top) + 12px); background: linear-gradient(rgba(4, 9, 22, .94) calc(100% - 16px), rgba(4, 9, 22, 0)); }
+#setup::after, #wait::after, #settings::after { bottom: 0; height: calc(var(--bottom) + 12px); background: linear-gradient(rgba(4, 9, 22, 0), rgba(4, 9, 22, .94) 16px); }
 .tabs { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .tab { position: absolute; inset: 0; } .tab.is-top { touch-action: pan-down pan-x; }
 
@@ -343,6 +347,7 @@ html { font-size: 10px; }
 .notice { position: relative; z-index: 3; flex: none; display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: #2a1420; border-bottom: 1px solid #7d3540; color: #ffd5d8; font-size: 1.4rem; line-height: 1.4; }
 .notice p { flex: 1; } .notice.is-inline { border: 1px solid #7d3540; padding: 14px 16px; }
 .notice .sl-mini-btn { border-color: #a8505c; background: #431d2a; color: #ffe6e8; }
+.notice.is-inline.is-good { background: #0b1f47; border-color: #2f62b0; color: #dcebff; }
 
 /* The dock */
 .dock { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: var(--bottom); background: #050b1b; border-top: 1px solid var(--hair); user-select: none; }

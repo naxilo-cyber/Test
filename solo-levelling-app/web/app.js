@@ -66,7 +66,7 @@
   const WORDS = {
     offline: () => ['No connection to Strava.' + withSaved(), 'Try again', () => sync()],
     strava: () => ['Strava is having trouble.' + withSaved(), 'Try again', () => sync()],
-    limit: (p) => ['Strava takes no more requests from this app until ' + clock(p.until) + '.' + withSaved()],
+    limit: (p) => ['Strava takes no more requests from this app until ' + clock(p.until) + '. The app then tries again by itself.' + withSaved()],
     signin: () => ['Strava has signed this app out.' + withSaved(), 'Connect again', () => ask()],
     scope: () => ['Strava does not share your activities with this app. Connect again and leave every box ticked.', 'Connect again', () => ask()],
     key: () => ['Strava no longer accepts your key.' + withSaved(), 'Change the key', () => openSetup()],
@@ -198,19 +198,22 @@
   };
   const wrong = (id, text) => { $(id + '-wrong').textContent = text || ''; $(id + '-wrong').hidden = !text; $(id).setAttribute('aria-invalid', !!text); return !!text; };
   const typed = (id) => $(id).value.replace(/\s+/g, '');
+  // The keyboard takes half of the screen. However late it comes, the field being filled in stays in sight.
+  addEventListener('resize', () => { if (document.activeElement.matches('input')) document.activeElement.scrollIntoView({block: 'center'}); });
 
-  const openSetup = (text) => {
+  const openSetup = (text, good) => {
     const known = store.get('draft') || store.get('key');
     $('client-id').value = known?.id || '';
     $('client-secret').value = known?.secret || '';
     wrong('client-id');
     wrong('client-secret');
     tell('setup-notice', text);
+    $('setup-notice').classList.toggle('is-good', !!good);
     show('setup');
   };
   // The key is typed while switching to the browser and back, so every change is kept.
   for (const id of ['client-id', 'client-secret']) $(id).addEventListener('input', () => { wrong(id); store.set('draft', {id: typed('client-id'), secret: typed('client-secret')}); });
-  $('open-key-page').addEventListener('click', () => { if (!phone.open(KEY_PAGE, true)) tell('setup-notice', 'This phone has no browser to open. Go to strava.com/settings/api on another device.'); });
+  $('open-key-page').addEventListener('click', () => { if (!phone.open(KEY_PAGE, true)) openSetup('This phone has no browser to open. Go to strava.com/settings/api on another device.'); });
   document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => {
     phone.copy(b.dataset.copy);
     b.textContent = 'Copied';
@@ -288,7 +291,8 @@
     }
   };
   phone.on.link = () => finish(phone.link());
-  $('finish-by-hand').addEventListener('click', () => {
+  $('hand-form').addEventListener('submit', (e) => {
+    e.preventDefault();
     const address = $('return-address').value.trim();
     if (wrong('return-address', address ? '' : 'Paste the address first.')) return;
     $('return-address').value = '';
@@ -335,7 +339,7 @@
     $('times-note').hidden = true;
     openTab('status');
     openSetup('Disconnected. Nothing of yours is left on this phone.'
-      + (ended ? '' : ' Strava did not confirm it, so also remove Solo Levelling under My Apps in Strava’s own settings.'));
+      + (ended ? '' : ' Strava did not confirm it, so also remove Solo Levelling under My Apps in Strava’s own settings.'), ended);
   });
   $('home-form').addEventListener('submit', (e) => {
     e.preventDefault();

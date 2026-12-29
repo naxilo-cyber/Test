@@ -30,9 +30,9 @@
       <div class="sl-wrap has-gate">
         <header class="sl-win sl-note sl-c12">
           <p class="sl-tab"><span class="sl-bang" aria-hidden="true">!</span>Notification</p>
-          <h1 class="sl-h1"><span data-note="ok">You reached Level <span data-v="status.level:int">—</span></span><span data-note="empty" hidden>Your first run starts this</span><span data-note="error" hidden>Strava did not answer</span></h1>
+          <h1 class="sl-h1"><span data-note="ok">You reached Level <span data-v="status.level:int">—</span></span><span data-note="empty" hidden>Your first run starts this</span><span data-note="error" hidden>Your runs are not here yet</span></h1>
           <p class="sl-sub" data-note="empty" hidden>There is nothing on foot in your Strava yet. Record a run, walk or hike, then pull down here.</p>
-          <p class="sl-sub" data-note="error" hidden>Your level has not changed. Pull down to try again.</p>
+          <p class="sl-sub" data-note="error" hidden>Your level has not changed. The line at the top says what is wrong.</p>
           <p class="sl-sub" data-note="ok"><span data-ups="some">Your last level-up came from <span data-v="status.up_name">—</span> on <span class="sl-nb"><span data-v="status.up_day:date">—</span>,</span> a run of <span class="sl-nb"><span data-v="status.up_km:km2">—</span> km.</span></span> You have covered <b class="sl-nb"><span data-v="status.total_km:km2">—</span> km</b> in <span data-v="status.runs:int">—</span> runs and walks since <span class="sl-nb"><span data-v="status.since:date">—</span>.</span></p>
           <p class="sl-fine" data-cut hidden>Only your newest 10,000 activities are read, so your true level is higher.</p>
         </header>
@@ -381,7 +381,8 @@
       <section class="sl-win sl-c12">
         <h2 class="sl-tab">2. Copy it here</h2>
         <p class="sl-lead">Strava then shows your Client ID and Client Secret.</p>
-        <form id="key-form" novalidate>
+        <!-- No form here ever goes to its action. Without one that looks like a search, the web view asks a server of Google's what the fields are for. -->
+        <form id="key-form" action="/search" novalidate>
             <div class="field">
               <label for="client-id">Client ID</label>
               <div class="line"><input id="client-id" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="numeric" enterkeyhint="next"><button type="button" class="sl-mini-btn" data-paste="client-id">Paste</button></div>
@@ -425,12 +426,14 @@
               <li>The browser then lands on a page that does not load. That is expected. Copy the whole address of that page.</li>
               <li>Paste the address here.</li>
             </ol>
+            <form id="hand-form" action="/search" novalidate>
             <div class="field">
               <label for="return-address">Address of the page</label>
               <div class="line"><input id="return-address" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url" enterkeyhint="go"><button type="button" class="sl-mini-btn" data-paste="return-address">Paste</button></div>
               <p class="wrong" id="return-address-wrong" role="alert" hidden></p>
             </div>
-            <button type="button" class="sl-btn is-wide" id="finish-by-hand">Finish</button>
+            <button type="submit" class="sl-btn is-wide" id="finish-by-hand">Finish</button>
+            </form>
           </div>
         </div>
       </details>
@@ -471,7 +474,7 @@
         <div class="sl-rules-in">
           <div class="wide">
             <p>Strava is moving its data to a new address during 2027, and the app looks for it by itself. Only change this if syncing stops and Strava names another address.</p>
-            <form id="home-form" novalidate>
+            <form id="home-form" action="/search" novalidate>
               <div class="field">
                 <label for="home-address">Address</label>
                 <div class="line"><input id="home-address" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button type="submit" class="sl-mini-btn">Save</button></div>

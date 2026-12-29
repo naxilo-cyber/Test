@@ -10,7 +10,7 @@ const utc = (iso) => new Date(iso + 'T00:00:00Z');
 const FMT = {
   int: d3.format(',d'), km1: d3.format(',.1f'), km2: d3.format(',.2f'), date
 };
-const FAILED = 'Strava did not answer, so there is nothing to show here yet. Pull down to try again.';
+const FAILED = 'Nothing from Strava yet. The line at the top says why.';
 
 const make = (tag, cls, text) => {
   const el = document.createElement(tag);
@@ -146,7 +146,7 @@ const tipAt = (el, tip, x, y, lines) => {
   tip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
 };
 
-const say = (el, status, empty) => (status === 'error' ? (el.clientHeight < 90 ? 'No answer from Strava' : FAILED) : status === 'ok' ? empty : '—');
+const say = (el, status, empty) => (status === 'error' ? (el.clientHeight < 90 ? 'Nothing from Strava yet' : FAILED) : status === 'ok' ? empty : '—');
 
 const chart = (name, source, label, empty, paint) => dash.draw(name, {
   mount(el) {
