@@ -597,6 +597,19 @@ const SCENARIOS = {
     assert.equal(syncs(), before + 1);
   },
 
+  async 'the title follows the longest run'(s) {
+    let first = true;
+    for (const [metres, title] of [[9990, 'None'], [10010, 'Wolf Slayer'], [21100, 'One Who Overcame Adversity'], [42195, 'Demon Hunter']]) {
+      s.strava.data.activities = [run(18000000001), run(18000000002, {distance: metres, start_date_local: '2026-12-20T07:30:00Z'})];
+      if (first) { await s.connect(); first = false; } else { await s.page.click('#open-settings'); await s.page.click('#reread'); }
+      await s.page.waitForTimeout(120);
+      await s.settled();
+      await s.until((t) => dash.data('status').data?.[0]?.title === t, title);
+      await s.page.click('[data-tab=status]');
+      assert.equal(await s.says('[data-v="status.title"]'), title);
+    }
+  },
+
   async 'every record raises a shadow of the right rank'(s) {
     s.strava.data.activities = [
       run(18000000009, {pr_count: 2}),

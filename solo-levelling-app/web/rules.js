@@ -63,7 +63,7 @@ dash.calc('runs', {
 dash.calc('status', {
   inputs: ['runs'],
   title: 'Status window',
-  description: 'Your level and the numbers behind each stat, as of today.',
+  description: 'Your level and the numbers behind each stat, as of today. The title comes from your longest run: Wolf Slayer from 10 km, One Who Overcame Adversity from a half marathon, Demon Hunter from a marathon.',
   fn: (runs) => {
     if (!runs.length) return [];
     const now = new Date(), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5;
@@ -90,8 +90,8 @@ dash.calc('status', {
       total_km: last.total_km, runs: runs.length, since: runs[0].day,
       up_name: up?.name ?? null, up_day: up?.day ?? null, up_km: up?.km ?? null,
       job: night > 0.5 ? 'Night runner' : early > 0.5 ? 'Dawn runner' : 'Runner',
-      title: longest.km >= 42.19 ? 'Marathoner' : longest.km >= 21 ? 'Half marathoner' : longest.km >= 10 ? '10K finisher'
-        : longest.km >= 5 ? '5K finisher' : 'Newcomer',
+      // The three titles the System gives in the series, in the order they are won there. Before the first one there is none.
+      title: longest.km >= 42.19 ? 'Demon Hunter' : longest.km >= 21 ? 'One Who Overcame Adversity' : longest.km >= 10 ? 'Wolf Slayer' : 'None',
       longest_km: longest.km, longest_day: longest.day,
       km_28: one(sum(between(0, 28), 'metres') / 1000),
       km_28_change: one(one(sum(between(0, 28), 'metres') / 1000) - one(sum(between(28, 56), 'metres') / 1000)),
