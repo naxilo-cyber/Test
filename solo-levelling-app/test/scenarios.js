@@ -1,8 +1,9 @@
 /* What can happen between the runner, the app and Strava, played through on a stand-in Strava.
    Run with: node test/scenarios.js [part of a name] */
 
-process.env.TZ = 'Indian/Maldives';
+process.env.TZ = 'Etc/GMT-5'; // five hours ahead of UTC
 const assert = require('assert/strict');
+const fs = require('fs'), path = require('path');
 const {open, finish} = require('./stage.js');
 const madeUp = require('./made-up.js');
 
@@ -18,6 +19,19 @@ const loading = (s) => s.page.evaluate(() => [...document.querySelectorAll('.is-
 const clean = (s, allowed = []) => assert.deepEqual(s.errors.filter((e) => !allowed.some((a) => e.includes(a))), []);
 
 const SCENARIOS = {
+  async 'the page, its stand-in and the Java code agree on every call'(s) {
+    const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), J = 'android/java/app/sololevelling/runner/';
+    const count = (list) => (list.trim() ? list.split(/,(?![^(]*\))/).length : 0);
+    const java = {};
+    for (const [, name, takes] of read(J + 'Bridge.java').matchAll(/@JavascriptInterface\s+public (?:synchronized )?\w+ (\w+)\(([^)]*)\)/g)) java[name] = count(takes);
+    assert.deepEqual(await s.page.evaluate(() => Object.fromEntries(Object.entries(window.App).map(([name, f]) => [name, f.length]))), java);
+    const used = [...read('web/phone.js').matchAll(/App\.(\w+)\(((?:[^()]|\([^()]*\))*)\)/g)];
+    assert.deepEqual([...new Set(used.map((u) => u[1]))].sort(), Object.keys(java).sort());
+    for (const [, name, gives] of used) assert.equal(count(gives), java[name], name);
+    const back = [...(read(J + 'Bridge.java') + read(J + 'MainActivity.java')).matchAll(/tell\("(\w+)\(/g)].map((m) => m[1]);
+    assert.deepEqual([...new Set(back)].sort(), await s.page.evaluate(() => Object.keys(window.native).sort()));
+  },
+
   async 'first start asks for a key and contacts nobody'(s) {
     assert.equal(await s.view(), 'setup');
     assert.equal(s.strava.log.length, 0);

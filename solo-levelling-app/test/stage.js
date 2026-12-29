@@ -9,7 +9,7 @@ const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const PHONE = {width: 427, height: 933};
 
 let browser = null;
-const open = async ({data, size = PHONE, scale = 1, text = 1, now, zone = 'Indian/Maldives', insets, before} = {}) => {
+const open = async ({data, size = PHONE, scale = 1, text = 1, now, zone = 'Etc/GMT-5', insets, before} = {}) => {
   browser ??= chromium.launch();
   const context = await (await browser).newContext({viewport: size, deviceScaleFactor: scale, timezoneId: zone, hasTouch: true, isMobile: true, locale: 'en-GB'});
   const page = await context.newPage(), strava = new FakeStrava(data), errors = [];

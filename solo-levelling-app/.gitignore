@@ -1,0 +1,3 @@
+# Made by build.sh. The signing key stays private.
+build/
+signing/
